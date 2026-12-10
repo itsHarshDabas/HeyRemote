@@ -1,0 +1,20 @@
+{
+  "name": "@itsharshdabas/heyremote",
+  "version": "0.1.0",
+  "description": "Run allowlisted scripts on your PC from your phone, end-to-end encrypted. Also the phone remote for HeyAgent. This npm package launches the Python tool (pip install heyremote).",
+  "bin": {
+    "heyremote": "bin/heyremote.js"
+  },
+  "files": ["bin", "README.md"],
+  "keywords": ["remote", "phone", "scripts", "automation", "lan", "heyagent", "security", "tui"],
+  "homepage": "https://github.com/itsHarshDabas/HeyRemote",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsHarshDabas/HeyRemote.git",
+    "directory": "npm"
+  },
+  "bugs": "https://github.com/itsHarshDabas/HeyRemote/issues",
+  "license": "MIT",
+  "author": "Harsh Dabas",
+  "engines": { "node": ">=16" }
+}
