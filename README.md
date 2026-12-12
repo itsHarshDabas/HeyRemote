@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="96" alt="HeyRemote logo"></p>
+
 # HeyRemote
 
 **Run allowlisted scripts on your PC from your phone, end-to-end encrypted.** Boot
@@ -93,6 +95,9 @@ run = ["shutdown", "/s", "/t", "{seconds}"]
 type = "choice"                      # or "int" (min/max) or "text" (pattern = an allowlist regex)
 options = ["60", "600", "1800"]
 ```
+
+`icon` can be `rocket`, `stop`, `info`, `lock`, `power`, `music`, `volume`, `code`, `git`, `moon`, `play`,
+`folder`, `bolt` or `terminal` (the default).
 
 Rules that keep this safe: `run` is a list (no shell); a parameter has to be a whole argument (`"{seconds}"`,
 never `"--t={seconds}"`); the program can't be a parameter; `text` parameters need a regex the whole value

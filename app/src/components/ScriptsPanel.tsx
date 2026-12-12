@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Action, Run } from '../lib/usePc';
-import { C, ICONS } from '../theme';
+import { actionIcon } from '../icons';
+import { C } from '../theme';
 
 type Props = { actions: Action[]; error: string | null; runs: Run[]; online: boolean;
                onRun: (a: Action, params: Record<string, string>) => void; onCancel: (rid: string) => void };
@@ -41,11 +42,12 @@ export function ScriptsPanel({ actions, error, runs, online, onRun, onCancel }: 
         {error ? <Text style={s.err}>The PC's actions.toml has an error: {error}</Text> : null}
         {actions.map((a) => {
           const running = runs.some((r) => r.action === a.id && !r.done);
+          const Icon = actionIcon(a.icon);
           return (
             <Pressable key={a.id} disabled={!online}
                        style={({ pressed }) => [s.tile, pressed && { transform: [{ scale: 0.97 }] }, !online && { opacity: 0.5 }]}
                        onPress={() => tap(a)}>
-              <Text style={s.icon}>{ICONS[a.icon] ?? '▶️'}</Text>
+              <View style={s.iconBox}><Icon size={22} color={C.accent} strokeWidth={2} /></View>
               <Text style={s.label} numberOfLines={2}>{a.label}</Text>
               {a.description ? <Text style={s.desc} numberOfLines={2}>{a.description}</Text> : null}
               {running ? <Text style={[s.desc, { color: C.amber }]}>running…</Text> : null}
@@ -125,7 +127,8 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, padding: 16 },
   tile: { width: '47%', minHeight: 110, backgroundColor: C.panel, borderRadius: 18, padding: 14, borderWidth: 1,
           borderColor: C.border, gap: 4 },
-  icon: { fontSize: 26 },
+  iconBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.accent + '1a', alignItems: 'center',
+             justifyContent: 'center', marginBottom: 4 },
   label: { color: C.text, fontSize: 16, fontWeight: '600' },
   desc: { color: C.muted, fontSize: 12 },
   err: { color: C.bad, fontSize: 13, width: '100%' },
