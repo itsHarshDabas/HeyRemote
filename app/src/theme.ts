@@ -11,8 +11,3 @@ export const C = {
   amber: '#fbbf24',
   violet: '#a78bfa',
 };
-
-export const ICONS: Record<string, string> = {
-  rocket: '🚀', stop: '⏹', info: 'ℹ️', lock: '🔒', power: '⏻', music: '🎵', volume: '🔊', code: '⌨️',
-  git: '🌿', moon: '🌙', play: '▶️', folder: '📁', bolt: '⚡',
-};

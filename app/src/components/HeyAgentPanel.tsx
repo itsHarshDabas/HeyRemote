@@ -2,6 +2,7 @@ import { AudioQuality, IOSOutputFormat, RecordingOptions, requestRecordingPermis
   useAudioRecorder } from 'expo-audio';
 import { File } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
+import { AudioLines, Check, Mic, MicOff, Power, SendHorizontal, Square, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet,
   Text, TextInput, View } from 'react-native';
@@ -50,10 +51,10 @@ export function HeyAgentPanel({ ha, ready, online, runs, haCmd, run }: Props) {
           Boot it on {ready?.name ?? 'your PC'} and it will show up here.
         </Text>
         {startAction ? (
-          <Pressable disabled={!online || !!booting}
+          <Pressable disabled={!online || !!booting} accessibilityLabel="Boot HeyAgent button"
                      style={({ pressed }) => [s.boot, (pressed || booting) && { opacity: 0.8 }, !online && { opacity: 0.4 }]}
                      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); run(startAction); }}>
-            {booting ? <ActivityIndicator color={C.bg} size="large" /> : <Text style={s.bootText}>⏻</Text>}
+            {booting ? <ActivityIndicator color={C.bg} size="large" /> : <Power size={64} color={C.bg} strokeWidth={2.5} />}
           </Pressable>
         ) : (
           <Text style={s.muted}>Add a "{ready?.heyagent.start_action}" action to actions.toml to boot it from here.</Text>
@@ -88,10 +89,10 @@ export function HeyAgentPanel({ ha, ready, online, runs, haCmd, run }: Props) {
               : ha.agents.find((a) => a.name === (ha.active ?? ha.selected))?.label ?? '')}
           </Text>
         </View>
-        <Pressable onPress={() => haCmd({ cmd: 'mute', value: !ha.muted })} style={[s.round, ha.muted && { backgroundColor: C.bad }]}>
-          <Text style={s.roundText}>{ha.muted ? '🔇' : '🎙️'}</Text>
+        <Pressable accessibilityLabel={ha.muted ? 'Unmute PC mic' : 'Mute PC mic'} onPress={() => haCmd({ cmd: 'mute', value: !ha.muted })} style={[s.round, ha.muted && { backgroundColor: C.bad }]}>
+          {ha.muted ? <MicOff size={20} color={C.text} /> : <Mic size={20} color={C.text} />}
         </Pressable>
-        <Pressable onPress={() => setVoices(true)} style={s.round}><Text style={s.roundText}>🗣️</Text></Pressable>
+        <Pressable onPress={() => setVoices(true)} style={s.round} accessibilityLabel="Voices"><AudioLines size={20} color={C.text} /></Pressable>
       </View>
 
       <View style={s.agents}>
@@ -130,14 +131,14 @@ export function HeyAgentPanel({ ha, ready, online, runs, haCmd, run }: Props) {
         {ha.state === 'thinking' || ha.state === 'speaking' ? (
           <Pressable style={[s.round, { backgroundColor: C.panel2 }]}
                      onPress={() => haCmd({ cmd: 'stop', cancel: ha.state === 'thinking' })}>
-            <Text style={s.roundText}>⏹</Text>
+            <Square size={16} color={C.text} fill={C.text} />
           </Pressable>
         ) : null}
         <TextInput style={s.input} value={text} onChangeText={setText} placeholder={`Message ${
           ha.agents.find((a) => a.name === ha.selected)?.label.split(' (')[0] ?? ''}`}
                    placeholderTextColor={C.muted} onSubmitEditing={send} returnKeyType="send" />
         {text.trim() ? (
-          <Pressable style={[s.round, { backgroundColor: color }]} onPress={send}><Text style={s.roundText}>➤</Text></Pressable>
+          <Pressable style={[s.round, { backgroundColor: color }]} onPress={send}><SendHorizontal size={20} color={C.bg} /></Pressable>
         ) : (
           <PushToTalk color={color} onAudio={(data) => haCmd({ cmd: 'audio', format: 'm4a', data, agent: ha.selected })} />
         )}
@@ -158,7 +159,14 @@ function Center({ children }: { children: React.ReactNode }) {
 }
 
 function Bubble({ m, color, label }: { m: ChatMsg; color: string; label?: string }) {
-  if (m.role === 'error') return <Text style={[s.mono, { color: C.bad }]}>⚠ {m.text}</Text>;
+  if (m.role === 'error') {
+    return (
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+        <TriangleAlert size={14} color={C.bad} style={{ marginTop: 1 }} />
+        <Text style={[s.mono, { color: C.bad, flex: 1 }]}>{m.text}</Text>
+      </View>
+    );
+  }
   const mine = m.role === 'user';
   return (
     <View style={[s.bubble, mine ? s.userBubble : [s.agentBubble, { borderColor: color }]]}>
@@ -219,7 +227,7 @@ function PushToTalk({ color, onAudio }: { color: string; onAudio: (b64: string) 
   return (
     <Pressable onPressIn={down} onPressOut={up}
                style={[s.round, { width: 52, height: 52, backgroundColor: on ? C.bad : color }]}>
-      <Text style={s.roundText}>{on ? '●' : '🎤'}</Text>
+      {on ? <View style={s.recDot} /> : <Mic size={22} color={C.bg} />}
     </Pressable>
   );
 }
@@ -275,7 +283,10 @@ function VoicePicker({ visible, ha, onClose, haCmd }: { visible: boolean; ha: HA
                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
                              haCmd({ cmd: 'set_voice', voice: id, agent: ha.selected });
                            }}>
-                  <Text style={[s.msg, { fontWeight: '600' }]}>{on ? '● ' : ''}{id}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={[s.msg, { fontWeight: '600', flex: 1 }]}>{id}</Text>
+                    {on ? <Check size={18} color={C.accent} /> : null}
+                  </View>
                   <Text style={s.muted}>{desc}</Text>
                 </Pressable>
               );
@@ -296,14 +307,13 @@ const s = StyleSheet.create({
   bigTitle: { color: C.text, fontSize: 22, fontWeight: '700', marginBottom: 8 },
   boot: { width: 140, height: 140, borderRadius: 70, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center',
           shadowColor: C.accent, shadowOpacity: 0.6, shadowRadius: 30, elevation: 12 },
-  bootText: { fontSize: 56, color: C.bg, fontWeight: '800' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   state: { fontSize: 15, fontWeight: '800', letterSpacing: 2 },
   orbWrap: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
   orbGlow: { position: 'absolute', width: 54, height: 54, borderRadius: 27 },
   orb: { width: 30, height: 30, borderRadius: 15 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center' },
-  roundText: { fontSize: 20, color: C.text },
+  recDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' },
   agents: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   agent: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999,
            borderWidth: 1 },

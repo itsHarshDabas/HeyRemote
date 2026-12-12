@@ -33,7 +33,11 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "HeyRemote",
+      "shortName": "HeyRemote",
+      "themeColor": "#0b0e14",
+      "backgroundColor": "#0b0e14"
     },
     "plugins": [
       "expo-router",
@@ -61,6 +65,11 @@
       ]
     ],
     "scheme": "heyremote",
-    "backgroundColor": "#0b0e14"
+    "backgroundColor": "#0b0e14",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0b0e14"
+    }
   }
 }
