@@ -15,9 +15,20 @@ Publishing a GitHub release does everything:
    - Repository name: `HeyRemote`
    - Workflow name: `publish.yml`
    - Environment name: `pypi`
-2. **npm.** Create a token at https://www.npmjs.com/settings/~/tokens (Generate New Token > Granular Access
-   Token, Packages and scopes: Read and write, tick "Bypass two-factor authentication"). Add it at
-   https://github.com/itsHarshDabas/HeyRemote/settings/secrets/actions/new with the name `NPM_TOKEN`.
+2. **npm (no token; trusted publishing).** npm only lets you add a trusted publisher to a package that already
+   exists, so publish the first version from your own PC once (Windows PowerShell or any terminal):
+
+   ```
+   git clone https://github.com/itsHarshDabas/HeyRemote
+   cd HeyRemote\npm
+   npm login
+   npm publish --access public
+   ```
+
+   `npm login` opens the browser for your MFA. Then open
+   https://www.npmjs.com/package/@itsharshdabas/heyremote/access, under **Trusted Publisher** pick
+   **GitHub Actions** and enter: organization or user `itsHarshDabas`, repository `HeyRemote`, workflow
+   filename `publish.yml`, environment empty. Every later release publishes to npm from CI with no token.
 
 The APK needs no setup or accounts.
 
