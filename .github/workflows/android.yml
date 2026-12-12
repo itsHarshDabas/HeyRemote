@@ -1,0 +1,60 @@
+name: android
+
+# Builds an installable Android APK of the phone app.
+# - On a pull request that touches app/: builds it and keeps it as a downloadable artifact.
+# - On a published release (or by hand with a tag): also attaches HeyRemote-<tag>.apk to that release.
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths: ["app/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the APK to (e.g. v0.1.0). Leave empty to only build."
+        required: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the release APK
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Name the APK
+        id: apk
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag || github.sha }}"
+          OUT="HeyRemote-${TAG}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
+          echo "path=app/$OUT" >> "$GITHUB_OUTPUT"
+          echo "tag=${{ github.event.release.tag_name || inputs.tag }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeyRemote-apk
+          path: ${{ steps.apk.outputs.path }}
+      - name: Attach to the release
+        if: steps.apk.outputs.tag != ''
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.path }}" --clobber

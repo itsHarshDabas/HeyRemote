@@ -66,12 +66,9 @@ npx expo start
 Install **Expo Go** from the Play Store or App Store, scan the QR code that `expo start` prints, then tap
 **Pair a PC** and scan the code from the HeyRemote TUI. Your phone and PC must be on the same Wi-Fi.
 
-**Install it as a real app** (Android APK, no Play Store):
-
-```bash
-cd app
-npx eas-cli@latest build -p android --profile preview
-```
+**Install it as a real app (Android):** download `HeyRemote-vX.Y.Z.apk` from the
+[latest release](https://github.com/itsHarshDabas/HeyRemote/releases/latest) on your phone and open it. Android will
+ask you to allow installs from your browser; say yes. iPhone needs Expo Go for now.
 
 ## Add your own scripts
 
