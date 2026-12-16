@@ -1,6 +1,6 @@
 name: publish
 
-# Publishes to PyPI (trusted publishing, no token) and npm when a GitHub release is published.
+# Publishes to PyPI and npm (both trusted publishing, no tokens) when a GitHub release is published.
 # Can also be run by hand from the Actions tab.
 on:
   release:
@@ -57,8 +57,9 @@ jobs:
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
+      # npm trusted publishing (OIDC): no token. Needs npm 11.5.1+ and the GitHub trusted publisher set up
+      # on npmjs.com for @itsharshdabas/heyremote (see RELEASING.md). Provenance is added automatically.
+      - run: npm install -g npm@latest
       - name: Publish npm launcher
         working-directory: npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
