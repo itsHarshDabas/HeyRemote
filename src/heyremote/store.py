@@ -19,13 +19,22 @@ PAIR_MAX_TRIES = 3
 
 
 def load_identity(path: Path | None = None) -> PrivateKey:
+    """This PC's key, made on the first start. Phones know the PC by it, so it is only ever replaced
+    when it is damaged: a file that can't be read right now is an error, not a reason for a new key."""
     path = path or paths.identity_path()
-    try:
-        raw = b64d(path.read_text(encoding="utf-8").strip())
+    for _ in range(20):
+        try:
+            raw = b64d(path.read_text(encoding="utf-8").strip())
+        except FileNotFoundError:
+            key = PrivateKey.generate()
+            if paths.create_private(path, b64e(bytes(key)) + "\n"):
+                return key
+            continue  # the server and `heyremote pair` can both be the first, and must end up with one key
+        except ValueError:
+            raw = b""
         if len(raw) == 32:
             return PrivateKey(raw)
-    except (OSError, ValueError):
-        pass
+        time.sleep(0.05)  # somebody may be writing it
     key = PrivateKey.generate()
     paths.write_private(path, b64e(bytes(key)) + "\n")
     return key
@@ -49,12 +58,16 @@ class Devices:
             return
         if m == self._mtime:
             return
-        try:
-            d = json.loads(self.path.read_text(encoding="utf-8"))
-            self._data = d if isinstance(d, dict) else {}
-        except (OSError, json.JSONDecodeError):
-            self._data = {}
-        self._mtime = m
+        for _ in range(5):
+            try:
+                d = json.loads(self.path.read_text(encoding="utf-8"))
+                self._data, self._mtime = (d if isinstance(d, dict) else {}), m
+                return
+            except PermissionError:  # Windows, for a moment, while another process replaces the file
+                time.sleep(0.02)
+            except (OSError, json.JSONDecodeError):
+                break
+        self._data, self._mtime = {}, -1.0  # unreadable: nobody gets in
 
     def _save(self) -> None:
         paths.write_private(self.path, json.dumps(self._data, indent=2))

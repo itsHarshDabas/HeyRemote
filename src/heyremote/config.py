@@ -36,6 +36,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "heyagent": {
         "enabled": True,
+        "approve_all_from_phone": True,  # may a phone let an agent work without asking?
         "start_action": "heyagent-start",
         "stop_action": "heyagent-stop",
     },
@@ -56,7 +57,8 @@ runs_per_minute = 20      # per phone
 concurrent_runs = 3       # per phone
 
 [heyagent]
-enabled = true            # relay HeyAgent (chat, approvals, voices) to the phone
+enabled = true            # relay HeyAgent (chat, approvals, models, permissions, voices) to the phone
+approve_all_from_phone = true  # false: "Approve all" can only be turned on at the PC
 start_action = "heyagent-start"
 stop_action = "heyagent-stop"
 """
@@ -97,6 +99,14 @@ run = ["heyagent", "status"]
 timeout = 15
 
 # --- Examples. Remove the leading # to turn one on. ---------------------------------------
+
+# Needs the bubble: pip install "hey-agent[bubble]"
+# [[action]]
+# id = "heyagent-bubble"
+# label = "Show the bubble"
+# icon = "bubble"
+# run = ["heyagent", "bubble", "--detach"]
+# timeout = 30
 
 # [[action]]
 # id = "lock"
