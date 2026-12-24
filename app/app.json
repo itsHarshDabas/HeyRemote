@@ -27,6 +27,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.itsharshdabas.heyremote",
+      "versionCode": 2,
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO"

@@ -3,19 +3,19 @@
 # HeyRemote
 
 **Run allowlisted scripts on your PC from your phone, end-to-end encrypted.** Boot
-[HeyAgent](https://github.com/itsHarshDabas/heyagent) from the couch, talk to Claude, Codex or Gemini from your
-phone, and answer their "can I run this?" questions with one big button.
+[HeyAgent](https://github.com/itsHarshDabas/heyagent) from the couch, talk to Claude, Codex and the other agents
+from your phone, and answer their "can I run this?" questions with one big button.
 
 <p align="center">
-  <img src="docs/app-overview.png" width="760" alt="The HeyRemote app: boot HeyAgent, chat, approve a command, pick a voice, run scripts">
+  <img src="docs/app-overview.png" width="760" alt="The HeyRemote app: an agent asleep and speaking, a question that needs your OK, the conversation, scripts">
 </p>
 
 - **Your phone, your PC, nobody else.** Pair once with a QR code. Every message is encrypted and signed
   with keys that never leave each device. Read [SECURITY.md](SECURITY.md) for how each attack is handled.
 - **Only what you allow.** The phone can run the actions in your `actions.toml` and nothing else: no shell,
   no file access, typed and checked arguments.
-- **HeyAgent on your phone.** Boot it, see the chat and what the agent is doing, type or hold to talk,
-  switch agents and voices, and approve or deny tool use with Yes / Always / No buttons.
+- **HeyAgent on your phone.** Start it, hold a button and talk or type, watch what the agent does, and answer
+  its questions. Pick the agent, its model, its voice and what it may do without asking.
 - **A small TUI on the PC** to pair phones, remove them, turn start-at-login on or off, and read the audit log.
 
 ## Set up the PC
@@ -94,7 +94,7 @@ options = ["60", "600", "1800"]
 ```
 
 `icon` can be `rocket`, `stop`, `info`, `lock`, `power`, `music`, `volume`, `code`, `git`, `moon`, `play`,
-`folder`, `bolt` or `terminal` (the default).
+`folder`, `bolt`, `bubble` or `terminal` (the default).
 
 Rules that keep this safe: `run` is a list (no shell); a parameter has to be a whole argument (`"{seconds}"`,
 never `"--t={seconds}"`); the program can't be a parameter; `text` parameters need a regex the whole value
@@ -102,28 +102,46 @@ must match, and shell characters are always refused.
 
 ## HeyAgent
 
-HeyRemote ships with `Start HeyAgent`, `Stop HeyAgent` and `HeyAgent status` actions. On the phone's
-HeyAgent tab:
-
-- **Boot** HeyAgent with the power button if it isn't running.
-- Watch the conversation, what the agent is doing, and its state (sleeping, listening, thinking, speaking).
-- **Type**, or **hold the mic button to talk** through the phone (needs a HeyAgent release with phone audio, newer than 0.2.1). Your PC mic keeps
-  working as before; replies are spoken on the PC.
-- **Approvals** pop up as a sheet with **Yes / Always this call / No**, with a buzz. No need to say
-  "yes" out loud or reach for the keyboard.
-- Switch agents, mute the PC mic, pick each agent's voice (tap to hear it on the PC, hold to choose it).
+Everything HeyAgent 1.1.2 can do on the PC is on the phone too, in the same look. Older HeyAgents work as well,
+with what they can do.
 
 <p align="center">
-  <img src="docs/app-approval.png" width="30%" alt="Approval sheet">
-  <img src="docs/app-pair.png" width="30%" alt="Pairing confirmation with fingerprint">
-  <img src="docs/app-home.png" width="30%" alt="Paired PCs">
+  <img src="docs/app-team.png" width="30%" alt="Claude Code asks Codex for a review and tells you the result">
+  <img src="docs/app-models.png" width="30%" alt="Picking a model, local ones included">
+  <img src="docs/app-permissions.png" width="30%" alt="Ask for approval, Read-only or Approve all">
 </p>
+
+- **The room.** The bubble shows what is going on: asleep, listening, thinking, speaking, or waiting for you. What
+  the agent says lights up word by word, and one button stops it.
+- **Talk from the phone.** Hold the button, talk, let go. Slide away to cancel. Or tap it, talk, and tap again.
+  Your PC turns it into words, and its own microphone keeps working. Replies are spoken on the PC.
+- **The conversation.** Pull it up from the bottom to read along, see each step, and type. Agents that ask each
+  other for help show that here.
+- **Questions** come up in front of every screen, with the whole command and a buzz: **Allow**, **Always this
+  call**, **Deny**, or write what to do instead.
+- **Models.** Every model of the agent, plus what Ollama and LM Studio have on your PC.
+- **What it may do.** Ask for approval, Read-only, or Approve all, for each agent. A mode that an agent can't
+  really keep to is shown as not possible, with the reason.
+- **New session, voices, mute, hang up,** and starting or stopping HeyAgent itself.
+
+**Approve all** lets an agent change files and run commands without asking anyone. The phone asks "are you sure?"
+first. To allow it only at the PC, set `approve_all_from_phone = false` under `[heyagent]` in `heyremote.toml`.
+
+A script keeps running when your phone locks its screen or loses the Wi-Fi. Its output is there when you come back.
+
+## Working on the app
+
+```bash
+cd app
+npm run typecheck
+npm test               # needs `pip install -e ..`: some tests talk to the real server
+```
 
 ## Files
 
 | File | What |
 |---|---|
-| `heyremote.toml` | port, name, limits, HeyAgent relay on/off |
+| `heyremote.toml` | port, name, limits, HeyAgent relay on/off, Approve all from the phone on/off |
 | `actions.toml` | the allowlist |
 | `identity.key` | the PC's private key (keep it secret) |
 | `devices.json` | paired phones' public keys |

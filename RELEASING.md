@@ -34,7 +34,8 @@ The APK needs no setup or accounts.
 
 ## Each release
 
-1. Bump the version in `pyproject.toml`, `src/heyremote/__init__.py`, `npm/package.json` and `app/app.json`.
+1. Bump the version in `pyproject.toml`, `src/heyremote/__init__.py`, `npm/package.json`, `app/package.json` and
+   `app/app.json`, and raise `versionCode` in `app/app.json` by one.
 2. Merge to `main`.
 3. Draft a release at https://github.com/itsHarshDabas/HeyRemote/releases/new with tag `vX.Y.Z` on `main` and
    press **Publish**.

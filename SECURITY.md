@@ -12,13 +12,13 @@ sniffing the air. This page says how it is protected, what each attack runs into
 | **Pairing** | Only from the PC itself: `heyremote pair` or `p` in the TUI opens a 5-minute window and shows a QR code. The QR code carries the PC's public key, its addresses and a fresh **128-bit one-time secret**. The secret works for one phone, once, and the window closes after 3 wrong attempts. Both screens show the PC's fingerprint so you can check them against each other. |
 | **Handshake** | One round trip in the style of Noise KK (Noise KKpsk while pairing): both static keys and both one-off ephemeral keys are mixed (`ee`, `es`, `se`, `ss`) with SHA-512 into two session keys, one per direction. Only the paired phone and the real PC can compute them. |
 | **Messages** | Every message after the hello is sealed with XSalsa20-Poly1305 (NaCl `secretbox`). The nonce is a counter that must go up by exactly one, so any replayed, dropped, reordered or altered message ends the session. |
-| **What a phone can do** | Only run actions listed in `actions.toml` on the PC, and send HeyAgent a fixed list of commands. There is no shell, no file access and no way to add actions from the phone. |
+| **What a phone can do** | Only run actions listed in `actions.toml` on the PC, and send HeyAgent a fixed list of commands, each with checked values. There is no shell, no file access and no way to add actions from the phone. |
 | **Network** | Connections from public (non-LAN) addresses are refused unless you turn that on. Failed handshakes are counted per address: 5 in 10 minutes blocks that address for 15 minutes. At most 8 connections, 4 per address, 20 runs a minute and 3 at once per phone. Messages over 4 MB are refused. |
-| **Audit log** | `audit.log` records every pairing, connection, refused connection, failed handshake, run (with the exact arguments), exit code and HeyAgent approval. It never records keys or secrets. See it with `heyremote audit` or the TUI's Audit log tab. |
+| **Audit log** | `audit.log` records every pairing, connection, refused connection, failed handshake, run (with the exact arguments), exit code, and every approval, permission mode and model that was chosen on a phone. It never records keys or secrets. See it with `heyremote audit` or the TUI's Audit log tab. |
 
 The cryptography is libsodium (PyNaCl) on the PC and TweetNaCl on the phone, both widely reviewed. No
 crypto primitives are written by hand. `tests/test_server.py` runs the attacks below against a real
-server, and the TypeScript side was checked against the Python server byte for byte.
+server, and `app/tests/protocol.test.ts` runs the phone's own code against that server.
 
 ## Attack review
 
@@ -38,15 +38,20 @@ server, and the TypeScript side was checked against the Python server byte for b
 | **Running something not on the list** | Unknown action ids are refused and logged. Editing `actions.toml` needs access to your user account on the PC. **Blocked.** |
 | **Malformed handshake** (all-zero or low-order keys, junk JSON, oversized hello) | Rejected before any key is used. **Blocked.** (`test_garbage_hello_is_rejected`) |
 | **Denial of service** | Connection caps, per-address blocking, a 10-second handshake deadline, message size limits, run rate limits and capped run output (64 KB). Someone on your LAN can still flood the port and keep it busy. That is true of any service you expose, and they can't get in by doing it. **Limited.** |
-| **Lost or stolen phone** | Remove it: `heyremote devices revoke <name>` or `x` in the TUI. It is refused from the next connection on. The phone's key is also locked behind the phone's own screen lock. (`test_revoked_phone_is_locked_out`) |
+| **Lost or stolen phone** | Remove it: `heyremote devices revoke <name>` or `x` in the TUI. Its connection is cut within a few seconds, its running scripts are stopped, and it is refused from then on. The phone's key is also locked behind the phone's own screen lock. (`test_revoked_phone_is_locked_out`, `test_removing_a_phone_cuts_it_off_right_away`) |
 | **Requests from the internet** | Non-LAN addresses are refused by default, and the Windows Firewall rule the TUI suggests only allows Private networks. Don't forward the port on your router. |
-| **HeyAgent abuse** | The relay passes only `talk, text, stop, hangup, mute, select, new_session, preview_voice, approval_decide, set_voice, snapshot, audio`. A phone can't shut HeyAgent down through the relay, can't fake a permission request, and can't reach HeyAgent's control socket directly. Every approval answered from a phone is written to the audit log. |
+| **HeyAgent abuse** | The relay passes only `talk, text, stop, hangup, mute, select, new_session, preview_voice, approval_decide, set_voice, snapshot, audio, models, set_model, set_permission`, and only their known fields. A phone can't shut HeyAgent down through the relay, can't fake a permission request, and can't reach HeyAgent's control socket directly. Approvals, permission modes and models chosen on a phone are written to the audit log. (`test_heyagent_relay_forwards_allowed_commands_only`) |
 | **Other users on the same PC** | Keys, device list, pairing ticket and logs are written as owner-only files (0600 on macOS/Linux; inside your own `%APPDATA%` on Windows). |
 
 ## What is left, honestly
 
 - **A paired phone is trusted.** Whoever unlocks it can run your listed actions. Keep `actions.toml`
   short, use `confirm = true` for anything destructive, and revoke a phone you lose.
+- **Approve all is what it says.** A phone can switch an agent to Approve all, and from then on that agent asks
+  nobody. The phone asks first and the audit log keeps it. Set `approve_all_from_phone = false` to allow it only at
+  the PC.
+- **A script outlives the connection.** It runs on when the phone drops off the network, up to its `timeout`.
+  Removing the phone or stopping HeyRemote stops it.
 - **Whoever controls your PC account controls HeyRemote.** Malware already running as you could edit
   `actions.toml`. HeyRemote protects the network path, not a PC that is already compromised.
 - **Traffic analysis.** Someone on the network can see that a phone talks to your PC and roughly how much,
