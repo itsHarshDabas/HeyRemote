@@ -2,7 +2,7 @@
 // X25519 static + ephemeral keys on both sides (Noise-KK style), SHA-512 key derivation,
 // XSalsa20-Poly1305 per message with a strict counter nonce (no replays, no reordering).
 import nacl from 'tweetnacl';
-import { getRandomBytes } from 'expo-crypto';
+import { CryptoDigestAlgorithm, digest, getRandomBytes } from 'expo-crypto';
 
 nacl.setPRNG((x: Uint8Array, n: number) => {
   x.set(getRandomBytes(n));
@@ -13,7 +13,8 @@ const LABEL = utf8('HeyRemote v1');
 
 // ------------------------------------------------------------------ encoding helpers
 export function utf8(s: string): Uint8Array {
-  const out: number[] = [];
+  const out = new Uint8Array(s.length * 3); // never needs more than three bytes per UTF-16 unit
+  let o = 0;
   for (let i = 0; i < s.length; i++) {
     let c = s.charCodeAt(i);
     if (c >= 0xd800 && c < 0xdc00 && i + 1 < s.length) {
@@ -23,16 +24,27 @@ export function utf8(s: string): Uint8Array {
         i++;
       }
     }
-    if (c < 0x80) out.push(c);
-    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
-    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    if (c < 0x80) out[o++] = c;
+    else if (c < 0x800) {
+      out[o++] = 0xc0 | (c >> 6);
+      out[o++] = 0x80 | (c & 63);
+    } else if (c < 0x10000) {
+      out[o++] = 0xe0 | (c >> 12);
+      out[o++] = 0x80 | ((c >> 6) & 63);
+      out[o++] = 0x80 | (c & 63);
+    } else {
+      out[o++] = 0xf0 | (c >> 18);
+      out[o++] = 0x80 | ((c >> 12) & 63);
+      out[o++] = 0x80 | ((c >> 6) & 63);
+      out[o++] = 0x80 | (c & 63);
+    }
   }
-  return new Uint8Array(out);
+  return out.slice(0, o);
 }
 
 export function fromUtf8(b: Uint8Array): string {
-  let s = '';
+  const parts: string[] = [];
+  let units: number[] = [];
   for (let i = 0; i < b.length; ) {
     const c = b[i++];
     let cp: number;
@@ -40,9 +52,15 @@ export function fromUtf8(b: Uint8Array): string {
     else if (c < 0xe0) cp = ((c & 31) << 6) | (b[i++] & 63);
     else if (c < 0xf0) cp = ((c & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63);
     else cp = ((c & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63);
-    s += String.fromCodePoint(cp);
+    if (cp >= 0x10000) units.push(0xd800 + ((cp - 0x10000) >> 10), 0xdc00 + ((cp - 0x10000) & 0x3ff));
+    else units.push(cp);
+    if (units.length > 4000) {
+      parts.push(String.fromCharCode(...units));
+      units = [];
+    }
   }
-  return s;
+  parts.push(String.fromCharCode(...units));
+  return parts.join('');
 }
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -89,7 +107,6 @@ function concat(parts: Uint8Array[]): Uint8Array {
 
 async function sha256Hex(b: Uint8Array): Promise<string> {
   // fingerprints only; tweetnacl has SHA-512, the PC uses SHA-256 for the short id
-  const { digest, CryptoDigestAlgorithm } = await import('expo-crypto');
   const buf = await digest(CryptoDigestAlgorithm.SHA256, b as unknown as Uint8Array<ArrayBuffer>);
   return Array.from(new Uint8Array(buf))
     .map((x) => x.toString(16).padStart(2, '0'))
@@ -184,130 +201,182 @@ export function newIdentity(): Identity {
   return nacl.box.keyPair();
 }
 
+/** `denied`: the PC answered and said no, so asking again will not help. */
+export class LinkError extends Error {
+  constructor(message: string, public denied = false, public waitS = 0) {
+    super(message);
+  }
+}
+
+const OPEN_TIMEOUT_MS = 6000;
+const ANSWER_TIMEOUT_MS = 8000;
+const NEXT_ADDRESS_MS = 300;
+const SILENCE_MS = 12000; // the PC is asked for a sign of life when nothing was heard for this long
+const PATIENCE_MS = 5000; // and the connection is given up when it doesn't answer
+
+const REFUSALS: Record<string, [string, number]> = {
+  blocked: ["The PC doesn't answer this phone for a while, because too many logins failed.", 60],
+  busy: ['Too many phones are connected to this PC.', 15],
+  'not allowed': ['The PC only answers phones on its own network.', 15],
+};
+
+/** The first address that picks up. A PC often has several, and only one of them leads to it. */
+function firstOpen(hosts: string[], port: number): Promise<{ ws: WebSocket; host: string }> {
+  return new Promise((resolve, reject) => {
+    const tries = new Map<WebSocket, string>();
+    let left = hosts.length;
+    let done = false;
+    const timers = hosts.map((host, i) => setTimeout(() => {
+      const ws = new WebSocket(`ws://${host.includes(':') ? `[${host}]` : host}:${port}`);
+      ws.binaryType = 'arraybuffer';
+      tries.set(ws, host);
+      ws.onopen = () => finish(ws);
+      ws.onerror = ws.onclose = () => {
+        if (tries.delete(ws) && --left === 0) finish(null);
+      };
+    }, i * NEXT_ADDRESS_MS));
+    timers.push(setTimeout(() => finish(null), OPEN_TIMEOUT_MS + hosts.length * NEXT_ADDRESS_MS));
+
+    const finish = (winner: WebSocket | null) => {
+      if (done) return;
+      done = true;
+      timers.forEach(clearTimeout);
+      const host = winner ? tries.get(winner)! : '';
+      for (const ws of tries.keys()) {
+        ws.onopen = ws.onerror = ws.onclose = null;
+        if (ws !== winner) ws.close();
+      }
+      if (winner) resolve({ ws: winner, host });
+      else reject(new LinkError(`Could not reach the PC at ${hosts.join(' or ')}.`));
+    };
+  });
+}
+
 type Listener = (msg: any) => void;
 
+/** One connection to a PC. When it ends, make a new one: its keys are only good for this one. */
 export class Connection {
-  ws: WebSocket | null = null;
-  private ch: Channel | null = null;
-  private listeners = new Set<Listener>();
-  private closeListeners = new Set<(why: string) => void>();
   host = '';
+  onMessage: Listener = () => {};
+  onClose: (why: string) => void = () => {};
+  private ws: WebSocket | null = null;
+  private ch: Channel | null = null;
+  private heard = 0;
+  private pulse: ReturnType<typeof setInterval> | null = null;
 
   constructor(private identity: Identity, private serverKey: Uint8Array) {}
 
-  on(fn: Listener): () => void {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
-  }
-
-  onClose(fn: (why: string) => void): () => void {
-    this.closeListeners.add(fn);
-    return () => this.closeListeners.delete(fn);
-  }
-
-  /** Try each address the PC gave us; resolves with the server's "ready" message. */
-  async connect(hosts: string[], port: number, mode: 'session' | 'pair' = 'session', secret?: Uint8Array,
+  /** Resolves with the PC's "ready" message. */
+  async connect(hosts: string[], port: number, mode: 'session' | 'pair' = 'session', secret: Uint8Array = new Uint8Array(0),
                 deviceName = 'Phone'): Promise<any> {
-    let lastErr: Error = new Error('Could not reach the PC.');
-    for (const host of hosts) {
+    let left = [...hosts];
+    let lastErr: unknown = new LinkError('This PC has no address.');
+    while (left.length) {
+      const { ws, host } = await firstOpen(left, port);
       try {
-        return await this.connectOne(host, port, mode, secret ?? new Uint8Array(0), deviceName);
-      } catch (e: any) {
+        const ready = await this.handshake(ws, mode, secret, deviceName);
+        this.host = host;
+        return ready;
+      } catch (e) {
+        if (e instanceof LinkError && (e.denied || e.waitS)) throw e; // other addresses won't change its mind
         lastErr = e;
-        if (e?.denied) throw e; // reached the PC and it said no: other addresses won't help
+        left = left.filter((h) => h !== host); // something else lives there
       }
     }
     throw lastErr;
   }
 
-  private connectOne(host: string, port: number, mode: 'session' | 'pair', psk: Uint8Array,
-                     deviceName: string): Promise<any> {
+  private handshake(ws: WebSocket, mode: 'session' | 'pair', psk: Uint8Array, deviceName: string): Promise<any> {
     return new Promise((resolve, reject) => {
-      const url = `ws://${host.includes(':') ? `[${host}]` : host}:${port}`;
-      const ws = new WebSocket(url);
-      ws.binaryType = 'arraybuffer';
       const eph = nacl.box.keyPair();
       let stage: 'hello' | 'auth' | 'open' = 'hello';
-      let settled = false;
-      const timer = setTimeout(() => fail(new Error(`No answer from ${host}.`)), 6000);
-
-      const fail = (e: Error) => {
-        if (settled) return;
-        settled = true;
+      const timer = setTimeout(() => fail(new LinkError('The PC did not answer.')), ANSWER_TIMEOUT_MS);
+      const fail = (e: unknown) => {
         clearTimeout(timer);
-        try {
-          ws.close();
-        } catch {}
+        ws.onmessage = ws.onclose = ws.onerror = null;
+        ws.close();
         reject(e);
       };
 
-      ws.onopen = () => {
-        ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, mode, cs: b64e(this.identity.publicKey),
-                                 ce: b64e(eph.publicKey) }));
-      };
-      ws.onerror = () => fail(new Error(`Could not reach ${host}:${port}.`));
+      ws.onerror = () => {}; // a close follows
       ws.onclose = (ev) => {
-        if (!settled) {
-          const err: any = new Error(
-            stage === 'hello'
-              ? `Could not reach ${host}:${port}.`
-              : mode === 'pair'
-                ? 'The PC refused the pairing. The code may have expired or been used: make a new one.'
-                : 'The PC no longer accepts this phone. It may have been removed: pair it again.');
-          err.denied = stage !== 'hello' || ev.code === 1008;
-          fail(err);
-          return;
+        if (stage === 'open') return this.ended(ev.reason || 'closed');
+        const refusal = REFUSALS[ev.reason ?? ''];
+        if (refusal) fail(new LinkError(refusal[0], false, refusal[1]));
+        else if (stage === 'hello') fail(new LinkError('The PC closed the connection.'));
+        else {
+          fail(new LinkError(mode === 'pair'
+            ? 'The PC refused the pairing. The code may have expired or been used: make a new one.'
+            : 'The PC no longer accepts this phone. It may have been removed: pair it again.', true));
         }
-        this.ch = null;
-        this.ws = null;
-        this.closeListeners.forEach((fn) => fn(ev.reason || 'closed'));
       };
       ws.onmessage = (ev) => {
         try {
           if (stage === 'hello') {
             const w = JSON.parse(String(ev.data));
-            if (w.t !== 'welcome' || w.v !== PROTOCOL) throw new Error('Unexpected reply from the PC.');
+            if (w.t !== 'welcome' || w.v !== PROTOCOL) throw new LinkError('Unexpected reply from the PC.');
             const se = b64d(w.se);
-            const cs = this.identity.publicKey;
             const dhs = [dh(eph.secretKey, se), dh(eph.secretKey, this.serverKey),
                          dh(this.identity.secretKey, se), dh(this.identity.secretKey, this.serverKey)];
-            const { c2s, s2c } = derive(mode, psk, cs, this.serverKey, eph.publicKey, se, dhs);
+            const { c2s, s2c } = derive(mode, psk, this.identity.publicKey, this.serverKey, eph.publicKey, se, dhs);
             this.ch = new Channel(c2s, s2c);
             stage = 'auth';
             ws.send(this.ch.seal({ t: 'auth', name: deviceName }));
             return;
           }
-          if (!(ev.data instanceof ArrayBuffer) || !this.ch) throw new Error('Unexpected message.');
+          if (!(ev.data instanceof ArrayBuffer) || !this.ch) throw new LinkError('Unexpected message.');
           const msg = this.ch.open(new Uint8Array(ev.data));
+          this.heard = Date.now();
           if (stage === 'auth') {
-            if (msg.t !== 'ready') throw new Error('Unexpected reply from the PC.');
+            if (msg.t !== 'ready') throw new LinkError('Unexpected reply from the PC.');
             stage = 'open';
-            settled = true;
             clearTimeout(timer);
             this.ws = ws;
-            this.host = host;
+            this.pulse = setInterval(() => this.check(), 1000);
             resolve(msg);
-            return;
-          }
-          this.listeners.forEach((fn) => fn(msg));
-        } catch (e: any) {
+          } else if (msg.t !== 'pong') this.onMessage(msg);
+        } catch (e) {
           // A message that fails to decrypt means tampering or a bug: never keep using the channel.
-          if (!settled) fail(e);
-          else ws.close();
+          if (stage === 'open') this.drop('damaged message');
+          else fail(e);
         }
       };
+      ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, mode, cs: b64e(this.identity.publicKey),
+                               ce: b64e(eph.publicKey) }));
     });
   }
 
+  /** Ask for a sign of life. A phone that slept or changed networks isn't told that its connection died. */
+  check(patience = 0): void {
+    const quiet = Date.now() - this.heard;
+    if (quiet > SILENCE_MS + PATIENCE_MS) this.drop('no answer');
+    else if (quiet > SILENCE_MS || patience) {
+      if (patience) this.heard = Math.min(this.heard, Date.now() - SILENCE_MS - PATIENCE_MS + patience);
+      this.send({ op: 'ping' });
+    }
+  }
+
+  private drop(why: string): void {
+    this.ws?.close();
+    this.ended(why);
+  }
+
+  private ended(why: string): void {
+    if (!this.ws) return;
+    this.ws.onmessage = this.ws.onclose = null;
+    this.ws = this.ch = null;
+    if (this.pulse) clearInterval(this.pulse);
+    this.onClose(why);
+  }
+
   send(obj: unknown): boolean {
-    if (!this.ws || !this.ch) return false;
+    if (!this.ws || !this.ch || this.ws.readyState !== 1) return false;
     this.ws.send(this.ch.seal(obj));
     return true;
   }
 
   close(): void {
-    try {
-      this.ws?.close();
-    } catch {}
+    this.onClose = () => {};
+    this.drop('closed');
   }
 }

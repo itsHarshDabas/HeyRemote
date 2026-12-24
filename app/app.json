@@ -2,10 +2,10 @@
   "expo": {
     "name": "HeyRemote",
     "slug": "heyremote",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.itsharshdabas.heyremote",
@@ -43,6 +43,15 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0b0e14"
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Scan the pairing code shown on your PC.",
@@ -64,12 +73,6 @@
         }
       ]
     ],
-    "scheme": "heyremote",
-    "backgroundColor": "#0b0e14",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0b0e14"
-    }
+    "scheme": "heyremote"
   }
 }
