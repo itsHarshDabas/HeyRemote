@@ -50,24 +50,29 @@ class Devices:
         self._data: dict[str, dict[str, Any]] = {}
         self._reload()
 
-    def _reload(self) -> None:
+    def _reload(self) -> bool:
+        """Read the list again if it changed. False when it is there but can't be read."""
         try:
             m = self.path.stat().st_mtime
+        except FileNotFoundError:
+            self._data, self._mtime = {}, -1.0
+            return True
         except OSError:
             self._data, self._mtime = {}, -1.0
-            return
+            return False
         if m == self._mtime:
-            return
+            return True
         for _ in range(5):
             try:
                 d = json.loads(self.path.read_text(encoding="utf-8"))
                 self._data, self._mtime = (d if isinstance(d, dict) else {}), m
-                return
+                return True
             except PermissionError:  # Windows, for a moment, while another process replaces the file
                 time.sleep(0.02)
-            except (OSError, json.JSONDecodeError):
+            except (OSError, ValueError):
                 break
         self._data, self._mtime = {}, -1.0  # unreadable: nobody gets in
+        return False
 
     def _save(self) -> None:
         paths.write_private(self.path, json.dumps(self._data, indent=2))
@@ -87,6 +92,12 @@ class Devices:
         with self._lock:
             self._reload()
             return {k: dict(v) for k, v in self._data.items()}
+
+    def paired(self) -> set[str] | None:
+        """The public keys on the list, or None when it can't be read right now. Not being able to read
+        it keeps new phones out, but it doesn't mean that the connected ones were removed."""
+        with self._lock:
+            return set(self._data) if self._reload() else None
 
     def add(self, pub: str, name: str) -> None:
         with self._lock:

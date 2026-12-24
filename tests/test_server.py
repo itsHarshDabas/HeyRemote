@@ -362,6 +362,15 @@ def test_removing_a_phone_cuts_it_off_right_away():
             log = Audit().tail()
             assert [e["how"] for e in log if e["event"] == "run_done"] == ["cancelled"]
             assert any(e["event"] == "removed" and e["device"] == "Lost phone" for e in log)
+
+            # A list that can't be read for a moment lets nobody in, but it doesn't remove anybody.
+            devices = paths.devices_path().read_text()
+            paths.devices_path().write_text("{")
+            srv.drop_removed()
+            assert not srv.devices.all()
+            await keep.send({"op": "ping", "rid": "2"})
+            assert (await keep.recv())["t"] == "pong"
+            paths.devices_path().write_text(devices)
         finally:
             stop.set()
             await task

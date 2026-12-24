@@ -61,10 +61,13 @@ class Session:
         self.server, self.ws, self.ch, self.pub, self.name, self.ip = server, ws, ch, pub, name, ip
         self.id = uuid.uuid4().hex[:8]
         self.watch_heyagent = False
+        self._closing = False
         self._outbox: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._writer = asyncio.create_task(self._write())
 
     def send(self, obj: dict[str, Any]) -> None:
+        if self._closing:
+            return
         waiting = self._outbox.qsize()
         if waiting >= MAX_BACKLOG:
             self.close("too slow")
@@ -79,6 +82,9 @@ class Session:
             pass
 
     def close(self, reason: str) -> None:
+        if self._closing:
+            return
+        self._closing = True
         self._writer.cancel()
         self.server.spawn(self.ws.close(1008, reason))
 
@@ -355,7 +361,9 @@ class Server:
 
     def drop_removed(self) -> None:
         """Hang up on phones that were removed while they were connected, and stop what they started."""
-        known = self.devices.all()
+        known = self.devices.paired()
+        if known is None:
+            return
         for sess in list(self.sessions.values()):
             if sess.pub not in known:
                 self.audit.log("removed", device=sess.name, ip=sess.ip)
