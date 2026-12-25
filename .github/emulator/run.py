@@ -66,37 +66,49 @@ def step(name, fn):
     except Exception as e: print("FAILED", name, repr(e), flush=True)
     alive(name)
 
-print(adb("install", "-r", "-g", sys.argv[1], t=180))
+print(adb("install", "-r", sys.argv[1], t=180))
 print(sh("wm size; wm density; getprop ro.build.version.release"))
 sh("settings put secure show_ime_with_hard_keyboard 1"); adb("logcat", "-c")
+def typed():
+    out = sh("uiautomator dump /sdcard/u.xml && cat /sdcard/u.xml", t=25)
+    return re.findall(r'text="([^"]*)"[^>]*class="android.widget.EditText"', out) or out[:150]
+def server(): print("SERVER\n" + (EMU / "hr.log").read_text()[-1500:] + "\nSTAGE " + (EMU / "ha.log").read_text()[-800:], flush=True)
+LONG = "The%stests%sfail%son%sWindows,%scan%syou%sfind%sout%swhy?"
 def first():
-    print(sh(f"am start -W -n {PKG}/.MainActivity")); shot("start"); time.sleep(5); shot("home"); logs("start")
+    print(sh(f"am start -W -n {PKG}/.MainActivity")); time.sleep(6); shot("home"); logs("start")
 def pair():
+    tap("^Pair a PC$"); time.sleep(4); shot("camera-question"); tap("(?i)^while using the app$", 3); time.sleep(6); shot("camera"); sh("input keyevent 4"); time.sleep(2)
     link = sp.check_output([sys.executable, "-c", "from heyremote.store import *; print(pair_uri(load_identity(), PairingTicket().open(), ['10.0.2.2'], 47900, 'HARSH-PC'))"], env=env, text=True).strip()
-    print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(3); shot("pair"); tap("^Pair$"); time.sleep(8); shot("room"); logs("pair")
-def fps():
-    sh(f"dumpsys gfxinfo {PKG} reset"); time.sleep(4); print("\n".join(sh(f"dumpsys gfxinfo {PKG}").splitlines()[5:22])); print(sh(f"top -b -n 1 -m 5 | tail -6"))
+    print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(3)
+    b = find("call this phone|Phone's name|sdk_gphone"); print("name field", b, typed())
+    sh("input tap 540 836"); time.sleep(6); sh(f"input text '{LONG}'"); time.sleep(4); print("TYPED in the name field:", typed()); shot("name-typed"); sh("input keyevent 4"); time.sleep(2)
+    tap("^Pair$"); time.sleep(12); shot("room"); logs("pair")
+def typing():
+    tap("^Open the conversation"); time.sleep(2); tap("^Message Claude"); time.sleep(7); shot("keyboard")
+    sh("logcat -c"); sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED fast:", typed()); shot("typed-fast")
+    print("\n".join(l for l in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"InputDispatcher|InputMethodManager|not respond|Dropp|Timeout|restartInput|onStartInput", l))[-3000:])
+    sh("input keycombination 113 29; input keyevent 67"); time.sleep(3); print("CLEARED:", typed())
+    sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED fast again:", typed())
+    sh("input keycombination 113 29; input keyevent 67"); time.sleep(3)
+    for w in LONG.split("%s"): sh(f"input text '{w}%s'"); time.sleep(.6)
+    time.sleep(3); print("TYPED by word:", typed()); shot("typed-by-word")
 def chat():
-    tap("^Open the conversation"); time.sleep(1.5); shot("chat"); tap("^Message Claude"); time.sleep(2.5); shot("keyboard")
-    sh("input text 'The%stests%sfail%son%sWindows,%scan%syou%sfind%sout%swhy?'"); time.sleep(1); shot("typed"); tap("^Send$"); time.sleep(1.5); shot("working")
-    time.sleep(4); shot("reply"); sh("input keyevent 4"); time.sleep(1); shot("after-back"); tap("^Back to the call", 2); time.sleep(1); shot("speaking")
+    tap("^Send$"); time.sleep(3); shot("working"); sh("input keyevent 4"); time.sleep(1); sh("input keyevent 4"); time.sleep(3); shot("speaking"); time.sleep(3); shot("speaking-2"); time.sleep(8); server()
 def ask():
-    tap("^Open the conversation"); time.sleep(1); tap("^Message Claude"); time.sleep(1.5); sh("input text 'Commit%sthis'"); time.sleep(.5); tap("^Send$"); time.sleep(4); shot("approval")
-    tap("say what to do instead"); time.sleep(2); shot("approval-keyboard"); sh("input keyevent 4"); time.sleep(1.5); tap("^Allow$"); time.sleep(2.5); shot("allowed"); tap("^Back to the call", 2)
+    tap("^Open the conversation"); time.sleep(2); tap("^Message Claude"); time.sleep(4); sh("input text 'Commit%sthis'"); time.sleep(3); tap("^Send$"); time.sleep(5); shot("approval")
+    sh("input tap 536 1408"); time.sleep(4); shot("approval-keyboard"); sh("input tap 536 1067"); time.sleep(5); shot("allowed"); sh("input keyevent 4"); time.sleep(2); tap("^Back to the call", 2)
 def talk():
     time.sleep(6); b = find("^Talk to Claude"); x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-    p = sp.Popen(["adb", "shell", f"input swipe {x} {y} {x} {y} 2500"]); time.sleep(1.8); shot("hold"); p.wait(); time.sleep(.4); shot("sent"); time.sleep(3); shot("heard"); print((EMU / "ha.log").read_text()[-600:])
+    sh(f"input swipe {x} {y} {x} {y} 1500"); time.sleep(3); shot("mic-question"); tap("(?i)^while using the app$", 3); time.sleep(3); shot("mic-ready")
+    p = sp.Popen(["adb", "shell", f"input swipe {x} {y} {x} {y} 7000"]); time.sleep(5.5); shot("hold"); p.wait(); time.sleep(.5); shot("sent"); time.sleep(5); shot("heard"); server()
+    tap("^(Stop|Interrupt|Hang up)$", 2); time.sleep(3)
     for _ in range(4): sh(f"input tap {x} {y}")
-    time.sleep(1.5); shot("taps"); logs("talk")
+    time.sleep(3); shot("taps"); tap("^Cancel$", 2); time.sleep(2); shot("cancelled"); logs("talk")
 def pickers():
-    time.sleep(5); tap("^Model:"); time.sleep(2.5); shot("model"); tap("^Search models"); time.sleep(2); shot("model-keyboard"); sh("input keyevent 4"); time.sleep(1); tap("^Close$"); time.sleep(1)
-    tap("^What it may do"); time.sleep(1.5); shot("permission"); sh("input keyevent 4"); time.sleep(1); shot("closed-by-back")
+    tap("^Hang up$", 2); time.sleep(3); tap("^Model:"); time.sleep(4); tap("^Search models"); time.sleep(5); shot("model-keyboard"); sh("input text 'qw'"); time.sleep(3); shot("model-search"); sh("input keyevent 4"); time.sleep(3); shot("model-back"); tap("^Close$"); time.sleep(3)
+    tap("^What it may do"); time.sleep(3); shot("permission"); sh("input keyevent 4"); time.sleep(3); shot("closed-by-back")
 def scripts():
-    tap("^Scripts$"); time.sleep(1.5); shot("scripts"); tap("^Run the tests"); time.sleep(2); shot("running")
-    sh("input keyevent 223"); time.sleep(25); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3); shot("woken"); print((EMU / "hr.log").read_text()[-1200:]); logs("scripts")
-def dark():
-    sh("cmd uimode night yes"); time.sleep(2); shot("dark-scripts"); sh("input keyevent 4"); time.sleep(1); sh("input keyevent 4"); time.sleep(1.5); shot("dark-room"); sh("input keyevent 4"); time.sleep(1); shot("dark-home")
-    sh(f"am force-stop {PKG}"); print(sh(f"am start -W -n {PKG}/.MainActivity")); shot("dark-splash"); time.sleep(5); shot("dark-again"); logs("dark")
+    tap("^Scripts$"); time.sleep(4); shot("scripts"); tap("^Run the tests"); time.sleep(2); sh("input keyevent 223"); time.sleep(15); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(5); shot("woken"); server(); logs("scripts")
 def turn():
-    sh("cmd uimode night no; settings put system font_scale 1.3"); time.sleep(3); shot("big-text"); tap("HARSH-PC"); time.sleep(5); shot("big-text-room"); sh("settings put system font_scale 1.0"); logs("end")
-for f in (first, pair, fps, chat, ask, talk, pickers, scripts, dark, turn): step(f.__name__, f)
+    sh("input keyevent 4"); time.sleep(2); sh("input keyevent 4"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(4); shot("big-text-room"); sh("settings put system font_scale 1.0"); logs("end")
+for f in (first, pair, typing, chat, ask, talk, pickers, scripts, turn): step(f.__name__, f)
