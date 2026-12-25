@@ -51,12 +51,20 @@ def tap(pat, tries=6):
     if b: sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
     return b
 def logs(what=""):
-    print(f"@@LOG {what}\n" + "\n".join(l for l in adb("logcat", "-d", "-v", "brief").splitlines() if re.search(r"ReactNativeJS|AndroidRuntime|FATAL|expo\.modules|EXGL|heyremote", l) and "Choreographer" not in l)[-6000:], flush=True)
+    print(f"@@LOG {what}\n" + "\n".join(l[:300] for l in adb("logcat", "-d", "-v", "brief").splitlines() if re.search(r"ReactNativeJS|E/AndroidRuntime|FATAL|EXGL|[EF]/.*(expo|Fabric|libc|DEBUG)", l))[-7000:], flush=True)
     adb("logcat", "-c")
+def alive(what):
+    """Say so if the app is gone, and bring it back for the next step."""
+    if sh(f"pidof {PKG}").strip() and PKG in sh("dumpsys activity activities | grep -m1 topResumedActivity"): return
+    print(f"@@GONE after {what}", flush=True); shot(f"gone-{what}"); logs(f"gone after {what}")
+    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
+    if find(r"HARSH-PC.*", 3): tap(r"HARSH-PC.*", 1)
+    time.sleep(4); shot(f"back-{what}")
 def step(name, fn):
     print("== ", name, flush=True)
     try: fn()
     except Exception as e: print("FAILED", name, repr(e), flush=True)
+    alive(name)
 
 print(adb("install", "-r", "-g", sys.argv[1], t=180))
 print(sh("wm size; wm density; getprop ro.build.version.release"))
@@ -65,7 +73,7 @@ def first():
     print(sh(f"am start -W -n {PKG}/.MainActivity")); shot("start"); time.sleep(5); shot("home"); logs("start")
 def pair():
     link = sp.check_output([sys.executable, "-c", "from heyremote.store import *; print(pair_uri(load_identity(), PairingTicket().open(), ['10.0.2.2'], 47900, 'HARSH-PC'))"], env=env, text=True).strip()
-    print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(3); shot("pair"); tap("^Pair$"); time.sleep(5); shot("room")
+    print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(3); shot("pair"); tap("^Pair$"); time.sleep(8); shot("room"); logs("pair")
 def fps():
     sh(f"dumpsys gfxinfo {PKG} reset"); time.sleep(4); print("\n".join(sh(f"dumpsys gfxinfo {PKG}").splitlines()[5:22])); print(sh(f"top -b -n 1 -m 5 | tail -6"))
 def chat():
@@ -90,5 +98,5 @@ def dark():
     sh("cmd uimode night yes"); time.sleep(2); shot("dark-scripts"); sh("input keyevent 4"); time.sleep(1); sh("input keyevent 4"); time.sleep(1.5); shot("dark-room"); sh("input keyevent 4"); time.sleep(1); shot("dark-home")
     sh(f"am force-stop {PKG}"); print(sh(f"am start -W -n {PKG}/.MainActivity")); shot("dark-splash"); time.sleep(5); shot("dark-again"); logs("dark")
 def turn():
-    sh("cmd uimode night no; settings put system font_scale 1.3"); time.sleep(3); shot("big-text"); sh("settings put system font_scale 1.0"); logs("end")
+    sh("cmd uimode night no; settings put system font_scale 1.3"); time.sleep(3); shot("big-text"); tap("HARSH-PC"); time.sleep(5); shot("big-text-room"); sh("settings put system font_scale 1.0"); logs("end")
 for f in (first, pair, fps, chat, ask, talk, pickers, scripts, dark, turn): step(f.__name__, f)

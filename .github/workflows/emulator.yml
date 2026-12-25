@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: key
-        run: echo "key=apk-x64-${{ hashFiles('app/app.json', 'app/package-lock.json', 'app/assets/**', 'app/src/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=apk-x64-${{ hashFiles('app/app.json', 'app/package-lock.json', 'app/assets/**') }}-${{ hashFiles('app/src/**') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: apk
         with:
