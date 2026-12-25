@@ -85,18 +85,29 @@ def pair():
     for n in range(3):
         link = sp.check_output([sys.executable, "-c", "from heyremote.store import *; print(pair_uri(load_identity(), PairingTicket().open(), ['10.0.2.2'], 47900, 'HARSH-PC'))"], env=env, text=True).strip()
         print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(4)
-        if n == 0:
-            sh("input tap 540 836"); time.sleep(8); sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED in the name field:", typed()); shot("name-typed"); sh("input keyevent 4"); time.sleep(3)
         tap("^Pair$"); time.sleep(12)
         if find("^Open the conversation", 4): shot("room"); logs("pair"); return
         shot(f"not-paired-{n}"); logs("pair"); server()
     print("GIVING UP"); sys.exit()
+def boxlog(what):
+    lines = [l for l in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"BOX|InputDispatcher|InputMethodManager|not respond|Dropp.*vent|onStartInput|InputEventReceiver", l)]
+    print(f"@@LOG {what}\n" + "\n".join(l[6:240] for l in lines)[-6000:], flush=True); adb("logcat", "-c")
+def boxes():
+    for calm in ("", "?calm=1"):
+        sh(f"am start -W -a android.intent.action.VIEW -d 'heyremote://boxes{calm}' {PKG}"); time.sleep(5); shot("boxes" + calm[1:5])
+        for k in "ABC":
+            tap(f"^box {k}$"); time.sleep(6); adb("logcat", "-c")
+            for i in range(2):
+                sh(f"input text '{LONG}'", t=90); time.sleep(5); print("TYPED", k, calm or "busy", i, typed(), flush=True)
+                boxlog(f"{k} {calm} {i}")
+                if i == 0: sh("input keycombination 113 29; input keyevent 67"); time.sleep(3); adb("logcat", "-c")
+            shot(f"box-{k}{calm[1:5]}")
+            if k != "A": tap(f"^empty {k}$"); time.sleep(3); print("EMPTIED", k, typed()); boxlog(f"emptied {k}"); shot(f"box-{k}{calm[1:5]}-empty")
+            sh("input keyevent 4"); time.sleep(2)
+        sh("input keyevent 4"); time.sleep(3); shot("after-boxes")
 def typing():
     tap("^Open the conversation"); time.sleep(2); tap("^Message Claude"); time.sleep(7); shot("keyboard")
-    sh("logcat -c"); sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED fast:", typed()); shot("typed-fast")
-    print("\n".join(l for l in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"InputDispatcher|InputMethodManager|not respond|Dropp|Timeout|restartInput|onStartInput", l))[-3000:])
-    sh("input keycombination 113 29; input keyevent 67"); time.sleep(3); print("CLEARED:", typed())
-    sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED fast again:", typed())
+    adb("logcat", "-c"); sh(f"input text '{LONG}'", t=90); time.sleep(5); print("TYPED fast:", typed()); shot("typed-fast"); boxlog("typing")
     sh("input keycombination 113 29; input keyevent 67"); time.sleep(3)
     for w in LONG.split("%s"): sh(f"input text '{w}%s'"); time.sleep(.6)
     time.sleep(3); print("TYPED by word:", typed()); shot("typed-by-word")
@@ -119,4 +130,4 @@ def scripts():
     tap("^Scripts$"); time.sleep(4); shot("scripts"); tap("^Run the tests"); time.sleep(2); sh("input keyevent 223"); time.sleep(15); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(5); shot("woken"); server(); logs("scripts")
 def turn():
     sh("input keyevent 4"); time.sleep(2); sh("input keyevent 4"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(4); shot("big-text-room"); sh("settings put system font_scale 1.0"); logs("end")
-for f in (first, camera, pair, typing, chat, ask, talk, pickers): step(f.__name__, f)
+for f in (first, pair, typing, chat, boxes): step(f.__name__, f)
