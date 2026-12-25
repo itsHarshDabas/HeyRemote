@@ -85,7 +85,7 @@ export default function Home() {
                 icon={<Plus size={20} color={pcs?.length ? p.ink : '#ffffff'} strokeWidth={2.6} />} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7 }}>
           <ShieldCheck size={15} color={p.soft} />
-          <T size={13} color={p.soft}>Encrypted from this phone to your PC, with no cloud between.</T>
+          <T size={13} color={p.soft} style={{ flexShrink: 1 }}>Encrypted from phone to PC, with no cloud between.</T>
         </View>
       </View>
 

@@ -69,7 +69,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# expo-gl's view is created by reflection, and expo-gl ships no rule that keeps its constructor.\n-keep class expo.modules.gl.** { *; }"
           }
         }
       ]
