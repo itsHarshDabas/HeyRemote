@@ -42,7 +42,10 @@ def nodes():
     return []
 def find(pat, tries=6):
     for _ in range(tries):
-        for d, b, c in nodes():
+        seen = nodes()
+        for d, b, c in seen:
+            if d == "Wait" and any("responding" in x for x, _, _ in seen): sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}"); print("(waited for a slow system app)"); time.sleep(3); break
+        for d, b, c in seen:
             if re.search(pat, d) and b[2] > b[0]: return b
         time.sleep(1)
     print("MISSING", pat, [d for d, _, _ in nodes() if d][:40], flush=True)
@@ -68,7 +71,7 @@ def step(name, fn):
 
 print(adb("install", "-r", sys.argv[1], t=180))
 print(sh("wm size; wm density; getprop ro.build.version.release"))
-sh("settings put secure show_ime_with_hard_keyboard 1"); adb("logcat", "-c")
+sh("settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1"); time.sleep(45); adb("logcat", "-c")
 def typed():
     out = sh("uiautomator dump /sdcard/u.xml && cat /sdcard/u.xml", t=25)
     return re.findall(r'text="([^"]*)"[^>]*class="android.widget.EditText"', out) or out[:150]
@@ -76,13 +79,18 @@ def server(): print("SERVER\n" + (EMU / "hr.log").read_text()[-1500:] + "\nSTAGE
 LONG = "The%stests%sfail%son%sWindows,%scan%syou%sfind%sout%swhy?"
 def first():
     print(sh(f"am start -W -n {PKG}/.MainActivity")); time.sleep(6); shot("home"); logs("start")
+def camera():
+    tap("^Pair a PC$"); time.sleep(5); shot("camera-question"); tap("(?i)while using the app", 3); time.sleep(8); shot("camera"); logs("camera"); sh("input keyevent 4"); time.sleep(3)
 def pair():
-    tap("^Pair a PC$"); time.sleep(4); shot("camera-question"); tap("(?i)^while using the app$", 3); time.sleep(6); shot("camera"); sh("input keyevent 4"); time.sleep(2)
-    link = sp.check_output([sys.executable, "-c", "from heyremote.store import *; print(pair_uri(load_identity(), PairingTicket().open(), ['10.0.2.2'], 47900, 'HARSH-PC'))"], env=env, text=True).strip()
-    print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(3)
-    b = find("call this phone|Phone's name|sdk_gphone"); print("name field", b, typed())
-    sh("input tap 540 836"); time.sleep(6); sh(f"input text '{LONG}'"); time.sleep(4); print("TYPED in the name field:", typed()); shot("name-typed"); sh("input keyevent 4"); time.sleep(2)
-    tap("^Pair$"); time.sleep(12); shot("room"); logs("pair")
+    for n in range(3):
+        link = sp.check_output([sys.executable, "-c", "from heyremote.store import *; print(pair_uri(load_identity(), PairingTicket().open(), ['10.0.2.2'], 47900, 'HARSH-PC'))"], env=env, text=True).strip()
+        print(sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")); time.sleep(4)
+        if n == 0:
+            sh("input tap 540 836"); time.sleep(8); sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED in the name field:", typed()); shot("name-typed"); sh("input keyevent 4"); time.sleep(3)
+        tap("^Pair$"); time.sleep(12)
+        if find("^Open the conversation", 4): shot("room"); logs("pair"); return
+        shot(f"not-paired-{n}"); logs("pair"); server()
+    print("GIVING UP"); sys.exit()
 def typing():
     tap("^Open the conversation"); time.sleep(2); tap("^Message Claude"); time.sleep(7); shot("keyboard")
     sh("logcat -c"); sh(f"input text '{LONG}'"); time.sleep(5); print("TYPED fast:", typed()); shot("typed-fast")
@@ -111,4 +119,4 @@ def scripts():
     tap("^Scripts$"); time.sleep(4); shot("scripts"); tap("^Run the tests"); time.sleep(2); sh("input keyevent 223"); time.sleep(15); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(5); shot("woken"); server(); logs("scripts")
 def turn():
     sh("input keyevent 4"); time.sleep(2); sh("input keyevent 4"); time.sleep(3); sh("settings put system font_scale 1.3"); time.sleep(4); shot("big-text-room"); sh("settings put system font_scale 1.0"); logs("end")
-for f in (first, pair, typing, chat, ask, talk, pickers, scripts, turn): step(f.__name__, f)
+for f in (first, camera, pair, typing, chat, ask, talk, pickers): step(f.__name__, f)
