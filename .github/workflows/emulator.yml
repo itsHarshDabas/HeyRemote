@@ -29,14 +29,14 @@ jobs:
         working-directory: app
         run: npm ci
       - name: Build everything
-        if: steps.apk.outputs.cache-matched-key == ''
+        if: "!hashFiles('app.apk')"
         working-directory: app
         run: |
           npx expo prebuild --platform android --no-install
           cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 -q -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
           cp app/build/outputs/apk/release/app-release.apk ../../app.apk
       - name: Only put the new JavaScript in
-        if: steps.apk.outputs.cache-hit != 'true' && steps.apk.outputs.cache-matched-key != ''
+        if: steps.apk.outputs.cache-hit == 'false'
         run: bash .github/emulator/swap.sh
   android:
     needs: build
