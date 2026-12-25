@@ -248,7 +248,7 @@ export default function HeyAgentScreen() {
                        style={{ position: 'absolute', left: width / 2 - big / 2, top: at - big / 2, width: big, height: big, transform: [
                          { translateX: move(0, 14 + SMALL / 2 - width / 2) }, { translateY: move(0, insets.top + HEAD / 2 - at) },
                          { scale: move(1, SMALL / big) }] }}>
-          <Bubble size={big} mood={mood} color={who.color} loud={loud} pops={ha.ended} />
+          <Bubble size={big} mood={mood} color={who.color} loud={loud} pops={ha.ended} small={open} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.center]}>
             {call.agents.length ? (
               <Icon name={mood === 'muted' ? 'mic-off' : who.icon} size={big * 0.24}

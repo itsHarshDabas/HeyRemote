@@ -162,12 +162,12 @@ class Motion {
   last = 0;
 
   /** Move on to time t (seconds). Returns how far it has popped, or null when no new picture is needed. */
-  step(t: number, mood: Mood, tint: number[], loud: number, calm: boolean): number | null {
+  step(t: number, mood: Mood, tint: number[], loud: number, calm: boolean, small: boolean): number | null {
     const quiet = mood === 'idle' || mood === 'muted' || mood === 'offline';
     const popping = t - this.popAt < 1.4;
     const settled = quiet && !popping && Math.abs(this.speed) < 0.01;
     // Asleep it only breathes, and working it only swirls. Few pictures a second do, and spare the battery.
-    if (t - this.last < (settled ? 0.06 : mood === 'thinking' && this.scale > 0.5 ? 0.03 : 0)) return null;
+    if (t - this.last < (settled || small ? 0.06 : mood === 'thinking' && this.scale > 0.5 ? 0.03 : 0)) return null;
     const dt = Math.min(0.1, t - this.last);
     this.last = t;
     const [size, awake, busy] = MOODS[mood];
@@ -225,15 +225,16 @@ type Props = {
   mood: Mood; color: string;
   loud: () => number; // 0..1, asked with every picture
   pops: number; // goes up when a call ends
+  small?: boolean; // next to the conversation: fewer pictures do, and typing needs the time more
   still?: boolean; // out of sight
 };
 
-export const Bubble = memo(function Bubble({ size, mood, color, loud, pops, still }: Props) {
+export const Bubble = memo(function Bubble({ size, mood, color, loud, pops, small = false, still }: Props) {
   const calm = useCalm();
   const [flat, setFlat] = useState(false);
   const motion = useRef(new Motion()).current;
-  const look = useRef({ mood, tint: rgb(color), loud, calm });
-  look.current = { mood, tint: rgb(color), loud, calm };
+  const look = useRef({ mood, tint: rgb(color), loud, calm, small });
+  look.current = { mood, tint: rgb(color), loud, calm, small };
   const screen = useRef<{ gl: ExpoWebGLRenderingContext; at: At } | null>(null);
   const [drawable, setDrawable] = useState(false);
   const [front, setFront] = useState(true);
@@ -252,9 +253,9 @@ export const Bubble = memo(function Bubble({ size, mood, color, loud, pops, stil
     let id = 0;
     const frame = () => {
       id = requestAnimationFrame(frame);
-      const { mood: now, tint, loud: level, calm: rest } = look.current;
+      const { mood: now, tint, loud: level, calm: rest, small: tiny } = look.current;
       const t = performance.now() / 1000;
-      const pop = motion.step(t, now, tint, level(), rest);
+      const pop = motion.step(t, now, tint, level(), rest, tiny);
       if (pop != null && screen.current) draw(screen.current.gl, screen.current.at, motion, rest ? 3 : t, pop, now);
     };
     id = requestAnimationFrame(frame);
