@@ -222,6 +222,24 @@ def test_repeated_bad_handshakes_block_the_ip():
     run(go())
 
 
+def test_a_phone_that_falls_silent_may_try_again(monkeypatch):
+    monkeypatch.setattr("heyremote.server.HANDSHAKE_TIMEOUT", 0.1)
+
+    async def go():
+        srv, stop, task = await start_server(handshake_failures=2)
+        try:
+            for _ in range(3):
+                ws = await connect(f"ws://127.0.0.1:{srv.port}")
+                with pytest.raises(ConnectionClosed) as gone:
+                    await asyncio.wait_for(ws.recv(), 3)
+                assert gone.value.rcvd.reason == "timeout"
+            assert not srv.guard.blocked("127.0.0.1")
+        finally:
+            stop.set()
+            await task
+    run(go())
+
+
 def test_garbage_hello_is_rejected():
     async def go():
         srv, stop, task = await start_server()

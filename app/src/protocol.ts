@@ -303,12 +303,11 @@ export class Connection {
         if (stage === 'open') return this.ended(ev.reason || 'closed');
         const refusal = REFUSALS[ev.reason ?? ''];
         if (refusal) fail(new LinkError(refusal[0], false, refusal[1]));
-        else if (stage === 'hello') fail(new LinkError('The PC closed the connection.'));
-        else {
+        else if (ev.reason === 'denied' && stage === 'auth') {
           fail(new LinkError(mode === 'pair'
             ? 'The PC refused the pairing. The code may have expired or been used: make a new one.'
             : 'The PC no longer accepts this phone. It may have been removed: pair it again.', true));
-        }
+        } else fail(new LinkError('The connection to the PC broke off.')); // a weak network says nothing about this phone
       };
       ws.onmessage = (ev) => {
         try {

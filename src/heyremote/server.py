@@ -209,7 +209,12 @@ class Server:
         try:
             try:
                 sess = await self._handshake(ws, ip)
-            except (HandshakeError, ValueError, json.JSONDecodeError, asyncio.TimeoutError, CryptoError) as e:
+            except asyncio.TimeoutError:
+                # A phone that fell asleep or lost its network guessed nothing: it may try again.
+                self.audit.log("handshake_failed", ip=ip, reason="too slow", blocked=False)
+                await ws.close(1008, "timeout")
+                return
+            except (HandshakeError, ValueError, json.JSONDecodeError, CryptoError) as e:
                 blocked = self.guard.fail(ip)
                 self.audit.log("handshake_failed", ip=ip, reason=str(e) or type(e).__name__, blocked=blocked)
                 await ws.close(1008, "denied")

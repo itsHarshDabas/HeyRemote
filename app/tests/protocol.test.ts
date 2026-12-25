@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { type AddressInfo, connect as dial, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -136,6 +136,21 @@ describe('with the real PC', { skip: there ? false : `${PYTHON} has no heyremote
     await c.connect(['192.0.2.1', '127.0.0.1'], port); // 192.0.2.1 is reserved: nobody ever answers there
     assert.equal(c.host, '127.0.0.1');
     c.close();
+  });
+
+  test('a network that breaks off is no refusal', async () => {
+    const weak = createServer((from) => {
+      const to = dial(port, '127.0.0.1');
+      to.on('data', (d) => from.write(d));
+      let sent = 0; // the request, the hello, and then the login gets lost
+      from.on('data', (d) => (++sent < 3 ? to.write(d) : (from.destroy(), to.destroy())));
+      for (const s of [from, to]) s.on('error', () => {});
+    }).listen(0, '127.0.0.1');
+    await once(weak, 'listening');
+    const c = new Connection(phone, serverKey);
+    await assert.rejects(c.connect(['127.0.0.1'], (weak.address() as AddressInfo).port),
+                         (e) => e instanceof LinkError && !e.denied && /broke off/.test(e.message));
+    weak.close();
   });
 
   test('a removed phone is hung up on, and stays out', async () => {
