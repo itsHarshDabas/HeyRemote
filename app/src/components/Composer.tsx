@@ -1,4 +1,4 @@
-import { forwardRef, useState } from 'react';
+import { type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, StyleSheet, TextInput, TextInputInstance, View } from 'react-native';
 
 import { shade } from '../lib/color';
@@ -13,42 +13,50 @@ const web = Platform.OS === 'web';
 const WEB_ONE_LINE = web ? { rows: 1 } : {};
 const WEB_GROWS = web ? ({ fieldSizing: 'content', outlineStyle: 'none' } as object) : null;
 
-/** Write to the agent, or talk to it from down here. */
-export const Composer = forwardRef<TextInputInstance, { talk: Talk; text: string; setText: (t: string) => void }>(
-  function Composer({ talk, text, setText }, ref) {
-    const ha = useHeyAgent();
-    const p = usePaper();
-    const [focus, setFocus] = useState(false);
-    const { call } = ha;
-    const who = call.agent();
-    const send = () => {
-      const t = text.trim();
-      if (!t) return;
-      if (ha.do({ cmd: 'text', agent: call.focus, text: t })) {
-        setText(''); // nothing you wrote gets lost
-        buzz('light');
-      }
-    };
-    const glow = shade(who.color, 0.62);
-    return (
-      <View style={[s.box, { backgroundColor: p.raised, borderColor: focus ? glow : p.raised }]}>
-        {talk.on ? <Recording talk={talk} /> : (
-          <TextInput ref={ref} value={text} onChangeText={setText} multiline onFocus={() => setFocus(true)}
-                     onBlur={() => setFocus(false)} placeholder={call.connected ? `Message ${who.label}` : "HeyAgent isn't running"}
-                     placeholderTextColor={p.soft} accessibilityLabel={`Message ${who.label}`} submitBehavior="newline"
-                     {...WEB_ONE_LINE} style={[s.input, WEB_GROWS, { color: p.ink }]} />
-        )}
-        {text.trim() && !talk.on ? (
-          <Press label="Send" onPress={send} disabled={!call.connected} style={[s.send, { backgroundColor: p.strong }]}>
-            <Icon name="send" color="#ffffff" />
-          </Press>
-        ) : (
-          <TalkButton talk={talk} size={44} back={p.strong} ink="#ffffff" halo={p.rule} disabled={!call.connected}
-                      label={`Talk to ${who.label}`} />
-        )}
-      </View>
-    );
-  });
+export type ComposerHandle = { write: (text: string) => void };
+
+/** Write to the agent, or talk to it from down here. It keeps the text to itself, so that typing draws
+ *  this box again and not the whole screen. */
+export function Composer({ talk, ref }: { talk: Talk; ref: Ref<ComposerHandle> }) {
+  const [text, setText] = useState('');
+  const box = useRef<TextInputInstance>(null);
+  useImperativeHandle(ref, () => ({ write: (t) => {
+    setText(t);
+    box.current?.focus();
+  } }), []);
+  const ha = useHeyAgent();
+  const p = usePaper();
+  const [focus, setFocus] = useState(false);
+  const { call } = ha;
+  const who = call.agent();
+  const send = () => {
+    const t = text.trim();
+    if (!t) return;
+    if (ha.do({ cmd: 'text', agent: call.focus, text: t })) {
+      setText(''); // nothing you wrote gets lost
+      buzz('light');
+    }
+  };
+  const glow = shade(who.color, 0.62);
+  return (
+    <View style={[s.box, { backgroundColor: p.raised, borderColor: focus ? glow : p.raised }]}>
+      {talk.on ? <Recording talk={talk} /> : (
+        <TextInput ref={box} value={text} onChangeText={setText} multiline onFocus={() => setFocus(true)}
+                   onBlur={() => setFocus(false)} placeholder={call.connected ? `Message ${who.label}` : "HeyAgent isn't running"}
+                   placeholderTextColor={p.soft} accessibilityLabel={`Message ${who.label}`} submitBehavior="newline"
+                   {...WEB_ONE_LINE} style={[s.input, WEB_GROWS, { color: p.ink }]} />
+      )}
+      {text.trim() && !talk.on ? (
+        <Press label="Send" onPress={send} disabled={!call.connected} style={[s.send, { backgroundColor: p.strong }]}>
+          <Icon name="send" color="#ffffff" />
+        </Press>
+      ) : (
+        <TalkButton talk={talk} size={44} back={p.strong} ink="#ffffff" halo={p.rule} disabled={!call.connected}
+                    label={`Talk to ${who.label}`} />
+      )}
+    </View>
+  );
+}
 
 function Recording({ talk }: { talk: Talk }) {
   const p = usePaper();

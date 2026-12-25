@@ -51,7 +51,7 @@ export function Sheet({ open, onClose, title, about, color, children, footer, ta
       <View style={StyleSheet.absoluteFill} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: shown.interpolate(
           { inputRange: [0, 1], outputRange: [0, 0.5] }) }]}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+          <Pressable style={{ flex: 1 }} onPress={onClose} accessible={false} />
         </Animated.View>
         <Animated.View style={[s.panel, {
           backgroundColor: p.paper, marginBottom: keyboard, maxHeight: room, height: tall ? Math.min(room, height * 0.82) : undefined,

@@ -3,14 +3,14 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronDown, ChevronLeft, ChevronUp, Ellipsis, RotateCw, ScanLine, SquareTerminal } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, Keyboard, PanResponder, StyleSheet, TextInputInstance,
-  useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, Keyboard, PanResponder, StyleSheet, useWindowDimensions,
+  View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AgentBar } from '../../../components/AgentBar';
 import { Bubble } from '../../../components/Bubble';
 import { Chip } from '../../../components/Chip';
-import { Composer } from '../../../components/Composer';
+import { Composer, type ComposerHandle } from '../../../components/Composer';
 import { Conversation } from '../../../components/Conversation';
 import { MenuSheet } from '../../../components/MenuSheet';
 import { ModelSheet, PermissionSheet, Picker, SessionSheet, Settings, VoiceSheet } from '../../../components/Pickers';
@@ -41,8 +41,7 @@ export default function HeyAgentScreen() {
   const calm = useCalm();
   const [picker, setPicker] = useState<Picker>(null);
   const [menu, setMenu] = useState(false);
-  const [text, setText] = useState('');
-  const box = useRef<TextInputInstance>(null);
+  const composer = useRef<ComposerHandle>(null);
   useTicks(500); // some moods end by themselves
 
   // ------------------------------------------------------------ what is going on
@@ -183,7 +182,7 @@ export default function HeyAgentScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: room.to }}>
-      <StatusBar style="light" />
+      <StatusBar style={room.dark ? 'light' : 'dark'} />
       <Room room={room} />
 
       {/* ------------------------------------------------ the room */}
@@ -292,11 +291,8 @@ export default function HeyAgentScreen() {
                 </Press>
               </View>
             )}
-            <Conversation bottom={call.approval ? 330 : 12} onIdea={(idea) => {
-              setText(idea);
-              box.current?.focus();
-            }} />
-            <Composer ref={box} talk={talk} text={text} setText={setText} />
+            <Conversation bottom={call.approval ? 330 : 12} onIdea={(idea) => composer.current?.write(idea)} />
+            <Composer ref={composer} talk={talk} />
           </Animated.View>
         </Animated.View> : null}
 
