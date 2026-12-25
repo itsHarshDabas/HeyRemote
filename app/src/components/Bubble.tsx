@@ -12,7 +12,9 @@ import { useCalm } from '../theme';
 
 const WAVES = 24; // loudness readings that travel through the air around the bubble
 const WAVE_S = 0.05;
-const SHRINK = 2; // it is drawn at half the size and scaled up: soft enough not to see, a quarter of the work
+// The picture always has this size and is scaled to fit: Android goes on drawing at the size it started with.
+// That is about half the size it is seen at: soft enough not to see, a quarter of the work.
+const DRAWN = 240;
 
 const VERTEX = `#version 300 es
 in vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }`;
@@ -219,7 +221,7 @@ function draw(gl: ExpoWebGLRenderingContext, at: At, m: Motion, t: number, pop: 
 }
 
 type Props = {
-  size: number; // of a full bubble. The picture is twice as big, for the sound around it.
+  size: number; // of a full bubble. The picture reaches twice as far, for the sound around it.
   mood: Mood; color: string;
   loud: () => number; // 0..1, asked with every picture
   pops: number; // goes up when a call ends
@@ -266,12 +268,12 @@ export const Bubble = memo(function Bubble({ size, mood, color, loud, pops, stil
     else setFlat(true);
   }, []);
 
-  const picture = (size * 2) / SHRINK;
   return (
     <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       {flat ? <Flat size={size * MOODS[mood][0]} color={color} /> : (
         <GLView onContextCreate={onContextCreate}
-                style={{ position: 'absolute', width: picture, height: picture, pointerEvents: 'none', transform: [{ scale: SHRINK }] }} />
+                style={{ position: 'absolute', width: DRAWN, height: DRAWN, pointerEvents: 'none',
+                         transform: [{ scale: (size * 2) / DRAWN }] }} />
       )}
     </View>
   );
