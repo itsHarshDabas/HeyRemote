@@ -38,7 +38,7 @@ server, and `app/tests/protocol.test.ts` runs the phone's own code against that 
 | **Running something not on the list** | Unknown action ids are refused and logged. Editing `actions.toml` needs access to your user account on the PC. **Blocked.** |
 | **Malformed handshake** (all-zero or low-order keys, junk JSON, oversized hello) | Rejected before any key is used. **Blocked.** (`test_garbage_hello_is_rejected`) |
 | **Denial of service** | Connection caps, per-address blocking, a 10-second handshake deadline, message size limits, run rate limits and capped run output (64 KB). Someone on your LAN can still flood the port and keep it busy. That is true of any service you expose, and they can't get in by doing it. **Limited.** |
-| **Lost or stolen phone** | Remove it: `heyremote devices revoke <name>` or `x` in the TUI. Its connection is cut within a few seconds, its running scripts are stopped, and it is refused from then on. The phone's key is also locked behind the phone's own screen lock. (`test_revoked_phone_is_locked_out`, `test_removing_a_phone_cuts_it_off_right_away`) |
+| **Lost or stolen phone** | Remove it: `heyremote devices revoke <name>` or `x` in the TUI. Its connection is cut within two seconds, its running scripts are stopped, and it is refused from then on. The phone's key is also locked behind the phone's own screen lock. (`test_revoked_phone_is_locked_out`, `test_removing_a_phone_cuts_it_off_right_away`) |
 | **Requests from the internet** | Non-LAN addresses are refused by default, and the Windows Firewall rule the TUI suggests only allows Private networks. Don't forward the port on your router. |
 | **HeyAgent abuse** | The relay passes only `talk, text, stop, hangup, mute, select, new_session, preview_voice, approval_decide, set_voice, snapshot, audio, models, set_model, set_permission`, and only their known fields. A phone can't shut HeyAgent down through the relay, can't fake a permission request, and can't reach HeyAgent's control socket directly. Approvals, permission modes and models chosen on a phone are written to the audit log. (`test_heyagent_relay_forwards_allowed_commands_only`) |
 | **Other users on the same PC** | Keys, device list, pairing ticket and logs are written as owner-only files (0600 on macOS/Linux; inside your own `%APPDATA%` on Windows). |
@@ -54,6 +54,9 @@ server, and `app/tests/protocol.test.ts` runs the phone's own code against that 
   Removing the phone or stopping HeyRemote stops it.
 - **Whoever controls your PC account controls HeyRemote.** Malware already running as you could edit
   `actions.toml`. HeyRemote protects the network path, not a PC that is already compromised.
+- **The APK is signed with Android's public development key.** Anyone can sign an app with that key, and Android would
+  accept it as an update to HeyRemote. Only install APKs from this repository's
+  [releases](https://github.com/itsHarshDabas/HeyRemote/releases).
 - **Traffic analysis.** Someone on the network can see that a phone talks to your PC and roughly how much,
   but not what.
 - **Allowlisted programs are only as safe as their arguments.** A `text` parameter passed to a program
