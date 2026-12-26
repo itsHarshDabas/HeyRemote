@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from pathlib import Path
 
 
@@ -56,12 +57,27 @@ def log_path() -> Path:
 
 def write_private(path: Path, data: str) -> None:
     """Write a file only this user can read (atomic replace, 0600 where the OS supports it)."""
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    fd = os.open(tmp, flags, 0o600)
+    # A name of its own: the server, the TUI and a command can write the same file at the same time.
+    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def create_private(path: Path, data: str) -> bool:
+    """Like write_private, but never over a file that is there already."""
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return False
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(data)
-    os.replace(tmp, path)
+    return True
 
 
 def heyagent_control_path() -> Path:

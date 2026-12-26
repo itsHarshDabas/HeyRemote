@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from heyremote import paths
+from heyremote import __version__, paths
 
 
 def status() -> dict[str, Any] | None:
@@ -60,7 +60,9 @@ def _python_no_window() -> str:
 def start_background(wait: float = 8.0) -> int:
     st = status()
     if st:
-        return int(st["pid"])
+        if st.get("version") == __version__:
+            return int(st["pid"])
+        stop_background()  # still the old one from before an update
     args = [_python_no_window(), "-m", "heyremote", "serve"]
     kwargs: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": open(paths.log_path(), "a"),
                               "stderr": subprocess.STDOUT, "close_fds": True}

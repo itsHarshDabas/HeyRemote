@@ -52,9 +52,12 @@ def cmd_start(args) -> int:
     from heyremote.service import firewall_hint, start_background, status
 
     _ensure_config()
-    if status():
+    st = status()
+    if st and st.get("version") == __version__:
         print("HeyRemote is already running.")
         return 0
+    if st:
+        print(f"Replacing the running HeyRemote {st.get('version')} with {__version__}.")
     pid = start_background()
     st = status() or {}
     print(f"HeyRemote is running in the background (pid {pid}, port {st.get('port')}).")
@@ -89,6 +92,16 @@ def cmd_status(args) -> int:
         print(f"Running (pid {st['pid']}, version {st['version']}, port {st['port']})")
         for s in st.get("sessions", []):
             print(f"  connected: {s['device']} from {s['ip']}")
+        ha = st.get("heyagent")
+        if ha is None:
+            print("  HeyAgent: turned off in heyremote.toml")
+        elif ha.get("connected"):
+            now = [ha.get("agent"), ha.get("model"), ha.get("permission"), ha.get("state")]
+            print(f"  HeyAgent {ha.get('version') or ''}: {', '.join(str(x) for x in now if x)}")
+        elif any(s.get("heyagent") for s in st.get("sessions", [])):
+            print("  HeyAgent: not running")
+        else:
+            print("  HeyAgent: attaches when a phone connects")
         for ip, left in (st.get("blocked") or {}).items():
             print(f"  blocked: {ip} for {left}s more")
         if st.get("actions_error"):

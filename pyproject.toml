@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "heyremote"
-version = "0.1.0"
+version = "0.2.0"
 description = "Run allowlisted scripts on your PC from your phone, end-to-end encrypted. Also the phone remote for HeyAgent."
 readme = "README.md"
 requires-python = ">=3.10"

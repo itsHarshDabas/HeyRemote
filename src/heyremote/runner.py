@@ -4,6 +4,7 @@ ended when it is cancelled or runs too long."""
 from __future__ import annotations
 
 import asyncio
+import codecs
 import os
 import shutil
 import signal
@@ -68,14 +69,17 @@ async def run_action(action: Action, argv: list[str], on_output: Callable[[str],
     async def pump() -> None:
         nonlocal sent
         assert proc.stdout is not None
+        # A character can be split over two reads, so it is put together again here.
+        decode = codecs.getincrementaldecoder("utf-8")(errors="replace").decode
         while True:
             chunk = await proc.stdout.read(4096)
             if not chunk:
                 return
             if sent < MAX_OUTPUT:
-                text = chunk[: MAX_OUTPUT - sent].decode("utf-8", errors="replace")
+                text = decode(chunk[: MAX_OUTPUT - sent])
                 sent += len(chunk)
-                await on_output(text)
+                if text:
+                    await on_output(text)
                 if sent >= MAX_OUTPUT:
                     await on_output("\n[output cut at 64 KB]\n")
 

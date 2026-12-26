@@ -1,6 +1,6 @@
 {
   "name": "@itsharshdabas/heyremote",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Run allowlisted scripts on your PC from your phone, end-to-end encrypted. Also the phone remote for HeyAgent. This npm package launches the Python tool (pip install heyremote).",
   "bin": {
     "heyremote": "bin/heyremote.js"

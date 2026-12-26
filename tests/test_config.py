@@ -1,7 +1,11 @@
+import os
+import threading
+
 import pytest
 
 from heyremote.config import ACTIONS_TEMPLATE, ConfigError, parse_actions
 from heyremote.guard import ip_allowed
+from heyremote.store import load_identity
 
 
 def test_template_parses():
@@ -52,3 +56,32 @@ def test_lan_only():
     assert not ip_allowed("8.8.8.8", False)
     assert not ip_allowed("garbage", False)
     assert ip_allowed("8.8.8.8", True)
+
+
+def test_everyone_gets_the_same_key_on_the_first_start(tmp_path):
+    path = tmp_path / "identity.key"
+    keys: list[bytes] = []
+    first = threading.Barrier(8)
+
+    def start() -> None:
+        first.wait()
+        keys.append(bytes(load_identity(path)))
+
+    threads = [threading.Thread(target=start) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(keys) == 8 and len(set(keys)) == 1 and bytes(load_identity(path)) == keys[0]
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_damaged_key_is_replaced_but_an_unreadable_one_is_not(tmp_path):
+    path = tmp_path / "identity.key"
+    path.write_text("oops")
+    assert bytes(load_identity(path)) == bytes(load_identity(path))
+    path.unlink()
+    path.mkdir()  # reading a folder fails, like a file that another program holds on to
+    with pytest.raises(OSError):
+        load_identity(path)

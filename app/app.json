@@ -2,10 +2,10 @@
   "expo": {
     "name": "HeyRemote",
     "slug": "heyremote",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.itsharshdabas.heyremote",
@@ -27,6 +27,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.itsharshdabas.heyremote",
+      "versionCode": 2,
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO"
@@ -42,6 +43,15 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0b0e14"
+        }
+      ],
       [
         "expo-camera",
         {
@@ -59,17 +69,12 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# expo-gl's view is created by reflection, and expo-gl ships no rule that keeps its constructor.\n-keep class expo.modules.gl.** { *; }"
           }
         }
       ]
     ],
-    "scheme": "heyremote",
-    "backgroundColor": "#0b0e14",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0b0e14"
-    }
+    "scheme": "heyremote"
   }
 }

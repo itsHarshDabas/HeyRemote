@@ -1,38 +1,27 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { Text, View } from 'react-native';
+import { FONTS, usePaper } from '../theme';
 
-import { Logo } from '../components/Logo';
-import { C } from '../theme';
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function Layout() {
+  const p = usePaper();
+  const [loaded, failed] = useFonts(FONTS);
+  const ready = loaded || !!failed; // without them the phone's own font does
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+  if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: C.bg },
-          headerTintColor: C.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: C.bg },
-        }}
-      >
-        <Stack.Screen
-          name="index"
-          options={{
-            title: 'HeyRemote',
-            headerTitle: () => (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Logo size={28} />
-                <Text style={{ color: C.text, fontSize: 18, fontWeight: '700' }}>HeyRemote</Text>
-              </View>
-            ),
-          }}
-        />
-        <Stack.Screen name="pair" options={{ title: 'Pair a PC', presentation: 'modal' }} />
-        <Stack.Screen name="pc/[id]" options={{ title: '' }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.paper } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="pair" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="pc/[id]" />
       </Stack>
     </SafeAreaProvider>
   );
