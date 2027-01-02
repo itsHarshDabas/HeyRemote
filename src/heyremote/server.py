@@ -20,7 +20,7 @@ from heyremote import PROTOCOL, __version__, paths
 from heyremote.config import ActionStore, load_settings
 from heyremote.crypto import Channel, HandshakeError, b64d, b64e, fingerprint, server_handshake
 from heyremote.guard import Audit, Guard, ip_allowed
-from heyremote.integrations.heyagent import ALLOWED_COMMANDS, HeyAgentRelay, Mirror, clean_command
+from heyremote.integrations.heyagent import ALLOWED_COMMANDS, HeyAgentRelay, Mirror, clean_command, notices
 from heyremote.runner import run_action
 from heyremote.store import Devices, PairingTicket, load_identity
 
@@ -125,6 +125,8 @@ class Server:
             self.loop.call_soon_threadsafe(self._heyagent_event, ev)
 
     def _heyagent_event(self, ev: dict[str, Any]) -> None:
+        if ev.get("type") == "whatsapp":
+            return  # the settings of its WhatsApp plugin, with names and chats. Only for HeyAgent's own page
         # Both in one step on the event loop: a phone that starts watching gets every event exactly once.
         self.heyagent.apply(ev)
         for sess in self.sessions.values():
@@ -257,7 +259,7 @@ class Server:
             "heyagent": {"connected": self.heyagent.connected, "enabled": self.relay is not None,
                          "start_action": self.cfg["heyagent"].get("start_action"),
                          "stop_action": self.cfg["heyagent"].get("stop_action"),
-                         "commands": sorted(ALLOWED_COMMANDS),
+                         "commands": sorted(ALLOWED_COMMANDS), "notices": self.relay is not None,
                          "approve_all": bool(self.cfg["heyagent"].get("approve_all_from_phone", True))},
         }
 
@@ -283,6 +285,8 @@ class Server:
             if sess.watch_heyagent:
                 for ev in self.heyagent.catch_up():
                     sess.send({"t": "ha", "ev": ev})
+        elif op == "notices":
+            sess.send({"t": "notices", "rid": rid, "notices": notices(msg.get("after")) if self.relay else []})
         elif op == "ha.cmd":
             if self.relay:
                 self.heyagent_command(sess, msg.get("cmd"), rid)

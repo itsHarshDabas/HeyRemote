@@ -98,6 +98,23 @@ with what they can do.
 **Approve all** lets an agent change files and run commands without asking anyone. The phone asks "are you sure?"
 first. To allow it only at the PC, set `approve_all_from_phone = false` under `[heyagent]` in `heyremote.toml`.
 
+### Notifications
+
+HeyAgent can tell you something while you're away from the PC. So far its
+[WhatsApp auto-reply](https://github.com/itsHarshDabas/HeyAgent#whatsapp-auto-reply) does: who wrote, what about, and
+what it answered. The app asks for permission the first time there is something to show.
+
+They come straight from your PC, with no push service or account between, and that has limits:
+
+| | |
+|---|---|
+| App open on your PC | At once |
+| App closed or in the background | When Android lets the app look: every 15 minutes at best, often later, and less when the battery is low. Some phones stop it until you allow HeyRemote to run in the background |
+| Force-stopped | Not until you open the app again |
+| Away from home | When the phone is back on the PC's network, unless you have a VPN home |
+
+On an iPhone this is untried, and iOS looks far less often.
+
 ## Add your own scripts
 
 `actions.toml` lives in your HeyRemote folder (`%APPDATA%\HeyRemote` on Windows). Saved changes apply

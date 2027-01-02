@@ -30,13 +30,28 @@ PERMISSIONS = ("ask", "read-only", "approve-all", "")  # "" is the agent's own s
 # The same characters HeyAgent takes in a model id. It ends up in a program's arguments on the PC.
 MODEL_ID = re.compile(r"[A-Za-z0-9][\w.:/@+\[\]-]{0,199}", re.ASCII)
 
+NOTICES = 50
 HISTORY = 200  # past events a phone gets when it opens HeyAgent
 HELLO_TIMEOUT_S = 5.0
 # Only meaningful the moment they happen. In the history they would push the conversation out of it:
 # one long streamed reply is hundreds of `partial` events.
 MOMENTARY = frozenset({
-    "level", "partial", "snapshot", "speaking", "hearing", "user_speaking", "user_quiet", "models", "relay",
+    "level", "partial", "snapshot", "speaking", "hearing", "user_speaking", "user_quiet", "models", "relay", "notice",
 })
+
+
+def notices(after: Any = 0) -> list[dict[str, Any]]:
+    """What HeyAgent wants you to know wherever you are, newer than `after`. HeyAgent keeps the last ones in a file,
+    so a phone that was out of reach gets them later, also when HeyAgent has stopped since."""
+    try:
+        data = json.loads(paths.heyagent_control_path().with_name("notices.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    after = after if isinstance(after, int) else 0
+    return [{"id": n["id"], "kind": str(n.get("kind") or ""), "title": str(n.get("title") or "")[:200],
+             "text": str(n.get("text") or "")[:1000]}
+            for n in (data if isinstance(data, list) else [])[-NOTICES:]
+            if isinstance(n, dict) and isinstance(n.get("id"), int) and n["id"] > after]
 
 
 def clean_command(cmd: Any) -> dict[str, Any]:

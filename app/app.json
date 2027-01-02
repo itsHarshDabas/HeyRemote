@@ -60,6 +60,15 @@
         }
       ],
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#b8472a",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-background-task",
+      [
         "expo-audio",
         {
           "microphonePermission": "Hold to talk to HeyAgent on your PC."

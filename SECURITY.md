@@ -57,6 +57,8 @@ server, and `app/tests/protocol.test.ts` runs the phone's own code against that 
 - **The APK is signed with Android's public development key.** Anyone can sign an app with that key, and Android would
   accept it as an update to HeyRemote. Only install APKs from this repository's
   [releases](https://github.com/itsHarshDabas/HeyRemote/releases).
+- **Notifications show on the lock screen if your phone allows it.** They can have names and the gist of a message in
+  them. They travel encrypted from your PC, like everything else, and through no push service.
 - **Traffic analysis.** Someone on the network can see that a phone talks to your PC and roughly how much,
   but not what.
 - **Allowlisted programs are only as safe as their arguments.** A `text` parameter passed to a program
