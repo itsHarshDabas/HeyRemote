@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { describe, modelGroups, question, voiceName } from '../src/lib/agents';
 import { paper, rgb, room } from '../src/lib/color';
+import { ask, fresh } from '../src/lib/notices';
 import { plain, prose } from '../src/lib/prose';
 
 test('answers with code, lists and links', () => {
@@ -63,4 +64,24 @@ test('text is readable in the color of every agent', () => {
       assert.ok(contrast(r.on, r.from) >= 4.4, `${type} ${mood}: ${contrast(r.on, r.from).toFixed(2)}`);
     }
   }
+});
+
+test('notices are shown once, in order, and never a whole history', () => {
+  const n = (id: number) => ({ id, kind: 'sent', title: `t${id}`, text: '' });
+  assert.deepEqual(fresh([n(5), n(3), n(9)], 3).map((x) => x.id), [5, 9]);
+  const now = 1_900_000_000_000;
+  assert.deepEqual(fresh([n(now - 3_600_000), n(now - 1000)], null, now).map((x) => x.id), [now - 1000]);
+  assert.equal(fresh(Array.from({ length: 50 }, (_, i) => n(i + 1)), 0).length, 10);
+  for (const odd of [undefined, {}, [null, { id: 'x' }, { id: 7 }]]) assert.deepEqual(fresh(odd, 0), []);
+});
+
+test('asking a PC that has no notices ends by itself', async () => {
+  const sent: unknown[] = [];
+  const line = { send: (o: unknown) => sent.push(o) > 0, onMessage: (_: any) => {} };
+  assert.deepEqual(await ask(line, 7, 5), []);
+  const answer = ask(line, 7);
+  line.onMessage({ t: 'error', message: 'unknown operation' });
+  line.onMessage({ t: 'notices', notices: [{ id: 8 }] });
+  assert.deepEqual(await answer, [{ id: 8 }]);
+  assert.deepEqual(sent[0], { op: 'notices', after: 7 });
 });

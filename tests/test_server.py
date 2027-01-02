@@ -607,3 +607,38 @@ def test_the_tui_shows_what_is_going_on():
             stop.set()
             await task
     run(go())
+
+
+def test_a_phone_gets_heyagents_notices_also_later(tmp_path, monkeypatch):
+    async def go():
+        ha = FakeHeyAgent(tmp_path / "ha")
+        srv, stop, task = await start_server()
+        try:
+            c, ready, _ = await pair(srv)
+            assert srv.info(next(iter(srv.sessions.values())))["heyagent"]["notices"] is True
+
+            async def ask(after=None):
+                await c.send({"op": "notices", "after": after})
+                while (m := await c.recv())["t"] != "notices":
+                    pass
+                return [n["id"] for n in m["notices"]]
+
+            assert await ask() == []
+            file = tmp_path / "ha" / "notices.json"
+            file.write_text(json.dumps([{"id": 1, "title": "a"}, {"id": 2, "title": "b", "text": "x" * 9999}, {"id": "3"}, 4]))
+            assert (await ask(), await ask(1), await ask(2), await ask("all")) == ([1, 2], [2], [], [1, 2])
+            file.write_text("{")
+            assert await ask() == []
+
+            await watch(c)
+            await events_until(c, "hello")
+            ha.emit({"type": "whatsapp", "chats": ["private"]})
+            ha.emit({"type": "notice", "id": 5, "title": "Ana is waiting for you"})
+            assert [e["type"] for e in await events_until(c, "notice")] == ["notice"]  # the settings stay on the PC
+            assert not srv.heyagent.history
+            await c.close()
+        finally:
+            stop.set()
+            await task
+            ha.server.shutdown()
+    run(go())

@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { b64d, Connection, LinkError } from '../protocol';
 import { HeyAgent } from './heyagent';
+import { seen, show } from './notify';
 import { getIdentity, getPc, SavedPc, updatePc } from './storage';
 
 export type ActionParam = { name: string; type: 'choice' | 'int' | 'text'; label: string; options?: string[];
@@ -18,6 +19,7 @@ export type Ready = {
   // From here on only since HeyRemote 0.2 on the PC.
   runs?: Run[]; now?: number;
   heyagent: { connected: boolean; enabled: boolean; start_action?: string; stop_action?: string; commands?: string[];
+              notices?: boolean;
               approve_all?: boolean };
 };
 export type Status = 'connecting' | 'online' | 'offline' | 'denied';
@@ -72,8 +74,12 @@ function useConnection(id: string) {
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    const askNotices = async () => send({ op: 'notices', after: await seen(id) });
     const onMessage = (m: any) => {
-      if (m.t === 'ha') ha.handle(m.ev);
+      if (m.t === 'ha') {
+        ha.handle(m.ev);
+        if (m.ev.type === 'notice') askNotices();
+      } else if (m.t === 'notices') show(id, m.notices);
       else if (m.t === 'ready') setReady(m);
       else if (m.t === 'error') say(m.message);
       else if (m.t === 'run_out' || m.t === 'run_exit') {
@@ -139,6 +145,7 @@ function useConnection(id: string) {
         setError('');
         setStatus('online');
         if (r.heyagent.enabled) c.send({ op: 'ha.watch', on: true });
+        if (r.heyagent.notices) askNotices();
       } catch (e) {
         if (!alive) return;
         const denied = e instanceof LinkError && e.denied;
@@ -167,7 +174,7 @@ function useConnection(id: string) {
       conn.current?.close();
       conn.current = null;
     };
-  }, [id, ha, say]);
+  }, [id, ha, say, send]);
 
   const run = useCallback((action: Action, params: Record<string, string> = {}) => {
     const rid = newRid();
